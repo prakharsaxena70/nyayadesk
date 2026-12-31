@@ -1,0 +1,163 @@
+# ==============================================================================
+# NyayaDesk .gitignore
+# Protects secrets, generated legal datasets, PDFs, caches, and build outputs.
+# ==============================================================================
+
+# --- Environment & Secrets ---
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/secrets/
+credentials*.json
+*-credentials.json
+*_credentials.json
+client_secret*.json
+service-account*.json
+service_account*.json
+token*.json
+
+# --- Python Environments (root-anchored so packages like app/env/ stay tracked) ---
+/.venv/
+/venv/
+/env/
+/ENV/
+/.conda/
+/conda-env/
+# Note: .python-version is intentionally NOT ignored to support reproducibility (NFR-05).
+
+# --- Python Bytecode, Packaging & Tool Caches ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# --- Notebooks ---
+.ipynb_checkpoints/
+
+# --- IDE & OS Files ---
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# --- Logs & Temporary Files (root-anchored directories) ---
+/logs/
+*.log
+/tmp/
+/temp/
+*.tmp
+*.temp
+*.bak
+*.pid
+*.seed
+
+# --- Generated Datasets, Raw Documents & Downloaded PDFs ---
+# Root /data/ holds runtime corpora, manifests, and audit snapshots (untracked).
+/data/*
+!/data/README.md
+/downloads/
+
+# Intentional repo-wide exclusions against accidental judgment/dataset commits.
+# If a tiny, legally cleared, non-sensitive fixture is ever approved for Git,
+# add an explicit negation rule below (do not remove the safety rule broadly):
+#   !tests/fixtures/approved_sample.jsonl
+#   !docs/approved_diagram.pdf
+*.pdf
+*.PDF
+*.doc
+*.docx
+*.rtf
+*.parquet
+*.feather
+*.arrow
+*.ipc
+*.avro
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.duckdb
+*.duckdb.wal
+*.csv
+*.tsv
+*.jsonl
+*.ndjson
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# --- Vector Stores & Search Indexes (root-anchored so src/.../index/ stays tracked) ---
+/indexes/
+/index/
+/vector_store/
+/vectorstore/
+/chroma_db/
+/.chroma/
+/lancedb/
+/qdrant_storage/
+*.faiss
+*.annoy
+
+# --- Model Caches & ML Artifacts (root-anchored so src/.../models/ stays tracked) ---
+/models/
+/model_cache/
+/.cache/
+/.huggingface/
+/hf_cache/
+/torch_cache/
+/sentence_transformers/
+*.safetensors
+*.gguf
+*.ggml
+*.bin
+*.pt
+*.pth
+*.onnx
+*.ckpt
+
+# --- Build Artifacts & Frontend Dependencies (root-anchored so src/.../build/ or out/ stays tracked) ---
+/build/
+/dist/
+*.whl
+/node_modules/
+/.next/
+/out/
