@@ -1,6 +1,6 @@
 # NyayaDesk — Data Governance & Compliance Policy
 
-> **Document Status:** Draft — Phase 0 (Documentation Foundation). Applies immediately to all future source evaluation, collection, storage, processing, and RAG work.
+> **Document Status:** Draft — Phase 0.2 (Aligned to authoritative blueprint pp. 11–12 and CDAC mentor addition). Applies immediately to all future source evaluation, collection, storage, processing, analytics, and RAG work.
 
 ## 1. Guiding Principle
 
@@ -20,7 +20,7 @@ Every judgment or document entering the **Bronze** layer must carry verifiable p
 - `license_or_terms_note`: Summary reference to the governing license, public-domain status, or terms reviewed at ingestion time.
 - `batch_id`: Run identifier linking the artifact to the specific collector execution log.
 
-Derived records in **Silver** and **Gold** must preserve foreign keys (`artifact_id`, `judgment_id`, `chunk_id`) and text normalization provenance (`extractor_version`, `normalization_version`, `normalized_text_sha256`) back to Bronze so any citation surfaced to a user is auditable end to end.
+Derived records in **Silver** and **Gold** must preserve foreign keys (`artifact_id`, `document_id`, `page_id`, `passage_id`) and text normalization provenance (`extractor_version`, `normalization_version`, `normalized_text_sha256`) back to Bronze so any citation surfaced to a user is auditable end to end.
 
 ## 3. Data Licensing & Access Restrictions
 
@@ -37,7 +37,7 @@ Before approving any source in Phase 1:
 
 For any web-based source evaluated for automated retrieval:
 
-- Inspect the site's `robots.txt` and Terms of Use / Privacy Policy before writing a collector.
+- Inspect the site's `robots.txt` and Terms of Use / Privacy Policy before writing a collector. **Note (Blueprint p. 11):** `robots.txt` alone is **not** legal permission to scrape or redistribute content.
 - **Audit evidence storage (do not commit Terms HTML):** Store raw fetched `robots.txt` or Terms snapshots locally inside the ignored directory `/data/audit/source_terms/` (never committed to Git, avoiding accidental redistribution of copyrighted webpage HTML). Commit only a concise **compliance summary record** in the source registry or `ADR-0001` noting: source URL, UTC retrieval timestamp, local snapshot `sha256`, relevant `Disallow`/`Crawl-delay`/terms summary, approval status, and reviewer sign-off.
 - Honor all `Disallow`, `Crawl-delay`, and user-agent directives.
 - Identify automated requests honestly using a descriptive `User-Agent` (configured via `COLLECTOR_USER_AGENT` in local `.env`).
@@ -63,6 +63,8 @@ The following actions are **strictly prohibited** across all NyayaDesk code, scr
 
 If a target resource introduces a CAPTCHA, login requirement, or access block, the collector must **log the block and stop**.
 
+This rule applies equally to the **LLM-assisted source onboarding workflow** (mentor addition): the LLM may only propose configs/adapters for permitted sources and must **never** generate, suggest, or execute autonomous CAPTCHA, authentication, rate-limit, or access-control bypasses. Human review and approval are mandatory before activating any adapter.
+
 ## 7. Data Quality, Deduplication & Auditability
 
 - **Preserve raw evidence (with exceptional compliance override):** During normal pipeline operations, never overwrite or delete original Bronze artifacts during cleaning or deduplication. Removal of Bronze data is permitted **only** as an exceptional compliance/takedown override (see §8.2 and §9), and must be recorded in an audit log entry.
@@ -71,6 +73,8 @@ If a target resource introduces a CAPTCHA, login requirement, or access block, t
 - **Quarantine, don't conceal:** Unparseable, encrypted, truncated, or image-only PDFs are logged to quarantine with explicit reasons rather than silently dropped.
 - **No fabricated records:** Never invent mock court judgments, placeholder citations, or synthetic benchmark results and present them as real legal data.
 - **Deterministic chunk lineage:** Re-running processing with the same code and config must reproduce stable identifiers and reconcilable record counts across Bronze, Silver, and Gold.
+- **No unvalidated legal-status or outcome claims (Blueprint pp. 11–12):** Do not label a judgment "current", "binding", or "good law" without reliable data and a validated process. Do not mix interim orders, settlements, withdrawals, and procedural disposals with final merits outcomes without a validated outcome taxonomy.
+- **Untrusted document input (Blueprint p. 8):** Extracted judgment text is untrusted input and must never override LLM system instructions or trigger tools.
 
 ## 8. Protection of Secrets & Personal Information
 

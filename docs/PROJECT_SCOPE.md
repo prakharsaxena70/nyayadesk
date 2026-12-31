@@ -1,47 +1,59 @@
 # NyayaDesk — Project Scope
 
-> **Document Status:** Draft — Phase 0 (Documentation Foundation). Subject to validation after Phase 1 source feasibility and environment checks.
+> **Document Status:** Draft — Phase 0.2 (Aligned to authoritative blueprint `NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf`, pp. 1–7, 12–13, 15). Subject to Phase 1 access validation and formal approval.
 
 ## 1. Purpose
 
-This document defines the boundaries, target personas, deliverables, and constraints for the initial **NyayaDesk** build, framed as an evidence-first Indian legal intelligence and research workspace under a **seven-day capstone** schedule.
+This document defines the boundaries, target user segments, **seven-day capstone MVP**, and **out-of-scope / later evolution** for **NyayaDesk** — an evidence-first Indian Legal Intelligence and Research Workspace connecting **Discovery → Verification → Research → Organisation → Analytics** (not merely a PDF chatbot or standalone scraper).
 
-## 2. In-Scope Functionality (Capstone MVP)
+See [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) for the full 20-module product feature map and document hierarchy.
 
-The initial capstone scope prioritizes a narrow, end-to-end, auditable vertical slice rather than broad national coverage:
+## 2. In-Scope Functionality (Seven-Day Capstone MVP)
 
-- **Compliant source acquisition (small curated slice):**
-  - Identify and verify at least one legally accessible source of Indian court judgments (or a legally redistributable open dataset) that requires no CAPTCHA, authentication bypass, or terms violation.
-  - Record complete provenance metadata for every collected file (source identifier, URL or dataset reference, retrieval timestamp, SHA-256 hash, access/licensing note).
-- **Bronze → Silver → Gold data pipeline:**
-  - **Bronze:** Store immutable raw judgment files/payloads plus ingestion manifests locally.
-  - **Silver:** Extract text, normalize whitespace/encoding, parse basic available metadata (case title, court, date, neutral/case citation when reliably present), deduplicate records, and record data quality metrics.
-  - **Gold:** Produce analysis-ready judgment records and citation-linked text chunks with stable identifiers linking back to Silver/Bronze records.
-- **Indexing and retrieval:**
-  - Support keyword and/or semantic retrieval over Gold chunks with basic metadata filtering (e.g., court, year, case title if extracted cleanly).
-  - Return ranked candidate passages with exact provenance pointers.
-- **Evidence-grounded RAG workflow (single-turn MVP):**
-  - Answer standalone natural-language legal research questions strictly using retrieved passages from the local Gold corpus.
-  - Attach traceable inline citations (document ID, case title/citation when available, page/paragraph if present/chunk reference, excerpt) to factual claims.
-  - Explicitly abstain or warn the user when retrieved evidence does not support an answer.
-- **Minimal local workspace interface:**
-  - Provide a lightweight CLI or single-user local web UI to query the corpus, inspect cited excerpts, and view basic ingestion/quality statistics.
-- **Documentation & validation baseline:**
-  - Maintain architecture, requirements, governance, ADRs, and a small reproducible evaluation set created from verified ingested judgments (never fabricated records).
+*(Conditional on legal source access and local setup — Blueprint p. 13)*
 
-## 3. Out-of-Scope Functionality (Initial Release)
+- **One permitted court connector (Delhi High Court proposed, unverified):**
+  - Validate terms, `robots.txt`, and access restrictions first before building/running collection; incremental fetch, raw preservation, provenance, and ingestion logs.
+  - Design-time mentor-added **LLM-assisted reusable source onboarding** workstream (proposal → sample validation → human approval → deterministic execution; never autonomous bypass).
+- **Bronze → Silver → Gold Data Lake (Parquet):**
+  - **Bronze:** Immutable raw PDFs/payloads, source URL, UTC timestamp, `artifact_id` (`sha256`), `ingestion_event_id`, fetch outcome.
+  - **Silver:** Page-level PDF text extraction (OCR fallback flagged where required), normalized text/metadata, deduplication, extraction quality report.
+  - **Gold:** Search-ready documents, citation-linked passages/chunks with stable IDs, embeddings, and descriptive analytics datasets in Parquet.
+- **Elasticsearch lexical + vector/hybrid retrieval:**
+  - Keyword/exact, metadata-filtered, semantic, and hybrid retrieval with snippets, matched passages, filters, pagination, and deduplication.
+- **LangChain evidence-grounded RAG (AI Research Desk — MVP slice):**
+  - Grounded Q&A / summary with inline judgment/page/passage citations and explicit abstention when evidence is insufficient.
+  - Structural citation-ID validation + manual human review of semantic claim support (follow-up chat is tracked as an open decision vs. post-MVP in [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) §8).
+- **FastAPI + PostgreSQL + Next.js core workspace:**
+  - **Identity & access:** Basic login, signup/logout, profile, role selection, strict per-user authorisation (`User A` cannot access `User B`'s private data).
+  - **Home dashboard:** Recent searches, viewed judgments, saved items, folders, corpus status.
+  - **Judgment Library & PDF viewer:** Metadata, original PDF viewer, page navigation to cited page where mapping supports it, extracted text, source URL, extraction status.
+  - **My Workspace & History:** Per-user folders, bookmarks, notes, and searchable search/AI/document history.
+  - **Admin & Trust (MVP slices):** Run logs, visible limitations/feedback, and corpus coverage notice.
+- **CaseLens descriptive analytics (MVP slice):**
+  - Corpus coverage by court, year, document type, and extraction status; volume/distribution charts displaying sample size, date range, source coverage, and limitations.
+  - *(Note: Blueprint p. 5 also marks selected-case **Compare authorities** as MVP, while p. 13 omits it from the 7-day build table; tracked as an explicit scope decision.)*
+- **Validation & documentation baseline:**
+  - Manually reviewed test set covering retrieval, grounding, unanswerable questions, and user isolation.
 
-The following capabilities are explicitly **excluded** from the seven-day capstone to protect quality and legal compliance:
+## 3. Out-of-Scope Functionality & Later Product Evolution
 
-- **Comprehensive national coverage:** Ingesting all Supreme Court, High Court, and District Court judgments across India.
-- **Real-time court monitoring / live dockets:** Automated scraping of live cause lists, pending case statuses, or filing notifications.
-- **Bypassing access restrictions:** Any CAPTCHA solving, anti-bot evasion, session hijacking, credential stuffing, or unauthorized scraping.
-- **Legal advice or outcome prediction:** Case outcome forecasting, litigation strategy recommendations, or claiming to replace advocate review.
-- **Multi-tenant production platform:** User accounts, RBAC, billing, high-availability cloud orchestration, Kubernetes clusters, or enterprise SSO.
-- **Complex legal knowledge graphs:** Automated full-scale precedent/overruling graphs (citation extraction may be explored only as a later enhancement once base parsing is validated).
-- **Large-scale multilingual OCR / translation:** Full OCR pipelines across degraded regional-language scans (deferred due to disk, compute, and time constraints).
-- **Fine-tuning custom LLMs:** Training or fine-tuning domain-specific language models locally.
-- **Multi-turn conversational RAG:** Session memory, follow-up coreference resolution, and cross-turn citation grounding (explicitly deferred post-capstone so the seven-day MVP can focus on auditable single-turn Q&A).
+Explicitly **excluded from the seven-day MVP** (Blueprint pp. 5–6, 12–13, 15):
+
+- **All-India coverage or every court portal** (later expansion in Blueprint Phase 3).
+- **Unrestricted crawling, CAPTCHA bypass, login-wall evasion, or unauthorized scraping** (permanently prohibited).
+- **Production lakehouse, Airflow, Databricks, or cluster orchestration** (add only if scale justifies).
+- **Perfect search or complete citation/treatment graph** (Blueprint Phase 3).
+- **Autonomous legal advice, zero-hallucination claims, or individual case win-probability predictions** (descriptive analytics first; prediction requires validated outcome taxonomy, calibration, bias checks, and human review).
+- **Billing, enterprise SSO/MFA, organisation accounts, client portal, native mobile** (Blueprint Phase 4).
+- **Later specialist workspace modules (PDF pp. 5–6):**
+  - *Student Study Workspace* (IRAC, moot research, reading lists, flashcards/MCQs, citation practice).
+  - *Advocate Workspace* (matter prep, contrary cases, chronology, client reports — requires privacy review).
+  - *Academic Research Workspace* (topic explorer, judicial evolution, citation network, gap hypotheses, bibliography).
+  - *Legal Pulse* (curated legal/court news — requires copyright/source controls).
+  - *Case Portfolio & alerts*, *Reports & sharing* (expiring/revocable links), *Notifications*, *Plans & billing* (Razorpay test mode first).
+- **Multi-turn conversational RAG / complex follow-up coreference:** Deferred unless explicitly confirmed inside MVP scope (see [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) §8).
+- **Fine-tuning custom LLMs** (Blueprint p. 18: RAG exposes traceable evidence; fine-tuning does not replace retrieval).
 
 ## 4. User Personas
 
@@ -55,22 +67,24 @@ The following capabilities are explicitly **excluded** from the seven-day capsto
 
 ## 5. Project Boundaries
 
-- **Jurisdiction focus:** Indian court judgments only (exact court/time window selected after Phase 1 legal access audit).
-- **Deployment boundary:** Single-user local execution on a Windows development workstation (`C:\dev\nyayadesk`).
+- **Jurisdiction & corpus focus:** Indian court judgments only; **Delhi High Court proposed** as first permitted connector subject to Phase 1 access/terms validation.
+- **Deployment boundary:** Local development workstation (`C:\dev\nyayadesk`) with **per-user authenticated multi-user isolation at the API/DB layer** (MVP supports multiple test/demo users without enterprise org/SSO).
+- **Hardware & resource boundary:** Limited local Windows disk (~28.8 GB free `C:` baseline reported in Phase 0) and Blueprint 16 GB RAM guardrail (avoid running unnecessary memory-heavy services concurrently).
 - **Legal boundary:** Only publicly and legally accessible primary judgments or compliant open datasets. Unclear licensing or restricted portals are deferred, not bypassed.
-- **Epistemic boundary:** System answers must be grounded exclusively in retrieved indexed passages; unsupported claims must trigger abstention rather than speculative generation.
-- **Data storage boundary:** Raw PDFs, generated datasets, vector indexes, and model caches remain local and **untracked by Git**.
+- **Epistemic boundary:** System answers must be grounded exclusively in retrieved indexed passages; unsupported claims must trigger abstention rather than speculative generation. No judgment is labelled current, binding, or good law without validated data.
+- **Data storage boundary:** Raw PDFs, generated datasets, Parquet zones, vector indexes, and model caches remain local and **untracked by Git**.
 - **Repository boundary:** All project work stays inside `C:\dev\nyayadesk`. Unrelated repositories on the same machine are never modified.
 
 ## 6. Seven-Day Capstone Constraints
 
 | Constraint | Description | Impact on Scope |
 | --- | --- | --- |
-| **Schedule (7 days)** | End-to-end documentation, data pipeline, indexing, RAG, evaluation, and demo within seven days. | Forces a small, high-quality vertical slice over breadth or polish. |
-| **Disk capacity (~28.8 GB free baseline)** | Limited free storage on `C:` reported during Phase 0 environment setup. | Caps raw corpus size, favors lightweight embedded tools (e.g., Parquet/SQLite/DuckDB), discourages large local LLM weights or heavy container images. |
-| **Single developer workstation** | Windows 10/11 local machine without guaranteed dedicated GPU or cloud budget. | Prefer CPU-friendly extraction/indexing and API-based or compact local inference options (decided in Phase 1). |
-| **Source availability uncertainty** | Court portals change layouts, enforce rate limits, or gate downloads behind CAPTCHAs. | Requires a Phase 1 feasibility check and fallback to compliant pre-published open datasets if direct collection is restricted. |
-| **Compliance & ethics** | Zero tolerance for terms violations, CAPTCHA bypass, fabricated citations, or leaking secrets/PII. | Documentation and governance gates precede collector implementation. |
+| **Schedule (7 days, conditional)** | End-to-end MVP conditional on source access and local setup (Blueprint p. 13). | Enforces single court source, descriptive analytics, and explicit cut-lines. |
+| **Disk capacity (~28.8 GB free baseline)** | Limited free storage on `C:` reported during Phase 0 environment setup. | Caps raw corpus size and requires checking container/index/model footprint before installing heavy services. |
+| **RAM & CPU guardrails (16 GB baseline)** | Blueprint p. 10 warns against running multiple memory-heavy services concurrently on 16 GB RAM without guaranteed GPU. | Use small local embedding models, batch jobs, and start lean (no Spark/MinIO/Airflow/Databricks). |
+| **Team vs. solo capacity** | Blueprint p. 14 describes a 4-person workstream model; local repo setup may execute primarily with one developer. | Require explicit ownership & cut-lines in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). |
+| **Source availability uncertainty** | Court portals change layouts, enforce rate limits, or gate downloads behind CAPTCHAs. | Requires Phase 1 validation of Delhi High Court (and fallback to approved open datasets if blocked). |
+| **Compliance & ethics** | Zero tolerance for terms violations, CAPTCHA bypass, fabricated citations, win-probability promises, or leaking secrets/PII. | Governance, privacy, and approval gates precede collector and external API execution. |
 
 ## 7. Scope Change Control
 

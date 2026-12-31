@@ -1,39 +1,59 @@
 # NyayaDesk — Proposed System Architecture
 
-> **Document Status:** **PROPOSED (Not Implemented).** This document describes a provisional target architecture for Phase 1 validation. No components, schemas, pipelines, indexes, or APIs exist yet.
+> **Document Status:** **PROPOSED (Not Implemented) — Phase 0.2 Blueprint Alignment.** Target baseline follows `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (pp. 9–10, 14, 17–18) plus the CDAC mentor's LLM-assisted source onboarding requirement. **Do not install all infrastructure at once; start lean and validate RAM/disk before adding heavy services.**
 
 ## 1. Architectural Principles
 
-1. **Evidence-first by design:** Every retrieved answer must trace back to an immutable raw artifact via deterministic identifiers and verbatim text spans.
-2. **Medallion data layering (Bronze / Silver / Gold):** Separate raw preservation, cleaned/normalized data, and retrieval-ready representations so downstream experiments never mutate source evidence.
-3. **Local-first & lightweight:** Prefer embedded files and zero-daemon engines suited to a Windows workstation with limited free storage (~28.8 GB baseline reported in Phase 0).
-4. **Replaceable boundaries:** Isolate source connectors, PDF/text extractors, embedding models, vector/keyword indexes, and LLM providers behind clear interfaces.
-5. **Fail closed on compliance & grounding:** Halt on access restrictions/CAPTCHAs during ingestion, and abstain during generation when retrieved evidence is insufficient.
+1. **Evidence-first by design:** Every retrieved answer exposes source judgment (`document_id`) and page/passage locator (`page_id`, `passage_id`) tracing back to an immutable raw artifact (`artifact_id`).
+2. **Medallion Data Lake (Bronze / Silver / Gold, Parquet):** Separate raw preservation, cleaned/normalized page records, and curated retrieval/analytics datasets so reprocessing never mutates source evidence.
+3. **Start lean, scale when justified:** Avoid premature enterprise complexity (no Airflow, Databricks, Spark, MinIO, or Delta Lake until scale justifies; guard 16 GB RAM and ~28.8 GB free `C:` disk baseline).
+4. **Separation of system-of-record vs. retrieval:** **PostgreSQL** owns transactional user/auth/workspace/history state; **Elasticsearch** serves lexical/vector/hybrid judgment retrieval; **local Parquet lake** holds raw/processed corpora. Neither silently becomes the other's source of truth.
+5. **Fail closed on compliance, security & grounding:** Halt on CAPTCHAs/access blocks; treat document text as untrusted input; isolate private data by `user_id`; abstain when evidence is insufficient.
+6. **Non-AI usefulness:** Search, original PDF viewing, and saved workspace research remain functional even when the LLM is unavailable.
 
-## 2. Proposed End-to-End Flow
+## 2. Target Six-Layer Architecture (Blueprint pp. 9–10)
+
+| Layer | Target Blueprint Components | Responsibility | Lean Local Note |
+| --- | --- | --- | --- |
+| **1. Source & Acquisition** | Python court adapters (`Requests` + `BeautifulSoup`; `Scrapy` if needed; `Playwright` only if permitted); LLM-assisted onboarding workstream (design-time only). | Fetch permitted metadata/PDFs incrementally with provenance & retries. | One permitted source (**Delhi High Court proposed**, unverified). |
+| **2. Raw / Processed Data Lake** | Local filesystem Bronze/Silver/Gold; plain **Parquet**; `PyMuPDF`/`pdfplumber`; `Tesseract` OCR fallback; Pandas. | Preserve raw PDFs, extract page text, normalize, dedupe, curate datasets. | Defer MinIO, Delta Lake, and PySpark until scale requires. |
+| **3. Search & Retrieval** | **Elasticsearch** candidate (BM25/full-text, filters, vector fields, hybrid retrieval). | Index judgments/passages and return evidence with stable IDs. | Benchmark exact version/licence & RAM; alternatives: OpenSearch, Qdrant/Weaviate, `pgvector`. |
+| **4. AI Orchestration** | **LangChain** orchestration; local **Sentence Transformers** (`BGE-small`/`E5` candidates); LLM; independent evidence validation service. | Retrieve, assemble untrusted-delimited context, generate cited output, validate IDs & abstention. | Local embeddings reduce API dependency; external API requires `ADR-0005` privacy gate. |
+| **5. Application Services** | **FastAPI**; **PostgreSQL**; auth/session; search/RAG/workspace/history/analytics APIs. | Manage users, roles, folders, notes, history, CaseLens summaries, run logs. | Strict server-side `user_id` scoping on all private objects. |
+| **6. Experience & Operations** | **Next.js + TypeScript**; responsive UI; Docker Compose with resource limits. | Landing, Auth, Dashboard, Search, Judgment/PDF viewer, AI Desk, Workspace, History, CaseLens, Settings, Admin logs. | Start with core MVP screens; avoid concurrent memory-heavy services on 16 GB RAM. |
+
+## 3. End-to-End & Application Data Flows
 
 ```mermaid
 flowchart LR
-    S["Approved Public Sources\n(Unverified — Phase 1)"] --> C["Collection Layer\n(Rate-limited, robots-aware)"]
-    C --> B["Bronze Layer\nImmutable Raw Files + Manifests"]
-    B --> P["Processing & Quality\n(Extract, Normalize, Dedupe, Validate)"]
-    P --> Q["Quarantine / Error Log\n(Unparseable or Flagged Files)"]
-    P --> Si["Silver Layer\nNormalized Text + Metadata + Dedup Flags"]
-    Si --> G["Gold Layer\nChunked Corpus + Stable Locators"]
-    G --> I["Indexing Layer\nKeyword + Vector Index (Provisional)"]
-    U["User Research Query"] --> R["Retrieval Layer\nFilter + Hybrid/Semantic Search"]
-    I --> R
-    R --> E["Evidence Gate\n(Threshold & Sufficiency Check)"]
-    E -->|"Sufficient"| L["LLM Synthesis\n(Strict Citation Prompt)"]
-    E -->|"Insufficient"| A["Explicit Abstention\n(No Fabrication)"]
-    L --> O["Cited Answer + Verbatim Excerpts"]
+    subgraph Onboarding["Design-Time Only (Mentor Addition)"]
+        MA["Analyse Permitted Source"] --> LLM["LLM Proposes Config/Adapter"] --> VAL["Validate on Samples"] --> REV["Human Review & Approval"]
+    end
+    REV -.->|"Approved config"| C
+    S["Approved Court Source\n(Delhi HC proposed — unverified)"] --> C["Collection Layer\n(Deterministic, rate-limited)"]
+    C --> B["Bronze Lake\nImmutable Raw PDFs + Manifests"]
+    B --> P["Processing & Quality\n(PyMuPDF/pdfplumber, OCR flag, Dedupe)"]
+    P --> Q["Quarantine / Error Log"]
+    P --> Si["Silver Lake (Parquet)\nPage Text + Metadata + Provenance"]
+    Si --> G["Gold Lake (Parquet)\nDocuments, Passages, Embeddings, Analytics"]
+    G --> ES["Elasticsearch\n(BM25 + Vector + Hybrid)"]
+    G --> CL["CaseLens Descriptive\nAnalytics Datasets"]
+    U["Authenticated User\n(Next.js + TS)"] --> API["FastAPI Services"]
+    API <--> PG["PostgreSQL\n(Users, Roles, Folders, Notes, History)"]
+    API <--> ES
+    API --> RAG["LangChain RAG\n(Untrusted Context + Evidence Gate)"]
+    RAG --> EV["Structural Citation-ID Validator\n+ Abstention Check"]
+    EV --> API
 ```
 
-## 3. Data Layers (Bronze / Silver / Gold)
+**Application data flow (Blueprint p. 9):**
+`Browser → Next.js → FastAPI → PostgreSQL` (users, sessions, folders, notes, saved items, history, preferences) and `FastAPI → Elasticsearch` (search/retrieval). Original PDFs and processed Parquet data remain in the Data Lake / object store; PostgreSQL stores references and application metadata only.
 
-All data layers live outside Git tracking (excluded by `.gitignore`) under a configurable `DATA_ROOT_DIR`.
+## 4. Data Layers (Bronze / Silver / Gold — Local Parquet Lake)
 
-### 3.1 Bronze Layer — Immutable Raw Storage
+All data layers live outside Git tracking (excluded by `.gitignore`) under a configurable `DATA_LAKE_ROOT`.
+
+### 4.1 Bronze Layer — Immutable Raw Storage
 
 - **Purpose:** Preserve exact retrieved artifacts as legal audit evidence so Silver/Gold can always be re-built without re-fetching from court portals.
 - **Identity separation:**
@@ -41,95 +61,112 @@ All data layers live outside Git tracking (excluded by `.gitignore`) under a con
   - `ingestion_event_id`: **Append-only** identifier generated per fetch or local import event, referencing `artifact_id`. Re-fetching the same document records a new ingestion event (preserving full audit history) without duplicating the stored raw artifact blob.
 - **Contents (proposed):**
   - Original downloaded files (e.g., PDF, HTML, JSON, or dataset snapshots), stored read-only/append-only using hash/ID-based filenames (avoiding Windows `MAX_PATH` failures from long case titles) and organized by `source_id` / batch.
-  - Ingestion manifest (`jsonl` or SQLite/DuckDB table) recording: `ingestion_event_id`, `artifact_id`, `source_id`, `source_url_or_ref`, `retrieved_at_utc`, `content_type`, `byte_size`, `sha256`, `http_status` (if fetched), `license_or_terms_note`, and `batch_id`.
+  - Ingestion manifest (append-only `jsonl` or Parquet manifest table in the Bronze zone) recording: `ingestion_event_id`, `artifact_id`, `source_id`, `source_url_or_ref`, `retrieved_at_utc`, `content_type`, `byte_size`, `sha256`, `http_status` (if fetched), `license_or_terms_note`, and `batch_id`.
 - **Guarantees:** Never edited in place during normal pipeline operations. (Exceptional compliance/takedown purging is governed strictly by [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md).)
 
-### 3.2 Silver Layer — Cleansed & Structured Judgments
+### 4.2 Silver Layer — Cleansed & Structured Documents
 
-- **Purpose:** Convert raw files into clean, deduplicated, schema-validated judgment records with explicit extraction quality metadata and traceable normalization lineage.
+- **Purpose:** Convert raw files into clean, deduplicated, schema-validated document and page records with explicit extraction quality metadata and traceable normalization lineage.
 - **Contents (proposed):**
-  - Canonical extracted and normalized text preserving page, section, and paragraph boundaries where technically available.
+  - Canonical extracted and normalized page-level text (`page_id`, `document_id`, `page_number`, `text`, `extraction_quality`) preserving page, section, and paragraph boundaries where technically available.
   - Normalized text provenance fields (`extractor_name`, `extractor_version`, `normalization_version`, `normalized_text_sha256`). Because whitespace, line-break, and ligature normalization alters byte/character sequences relative to a raw PDF, Silver text is traceable to the original Bronze `artifact_id` (`sha256`) **via the recorded extractor and normalization versions**, rather than claiming byte-for-byte identity with raw PDF bytes.
-  - Normalized metadata fields (`judgment_id`, `artifact_id`, `court`, `case_title`, `case_number`, `citation`, `decision_date`, `source_id`, `language_hint`, `page_count`). Unavailable fields remain `null` — never guessed.
-  - Deduplication fields (`content_hash`, `is_duplicate`, `canonical_judgment_id`).
+  - Normalized metadata fields (`document_id`, `artifact_id`, `court`, `case_title`, `case_number`, `citation`, `decision_date`, `source_id`, `language_hint`, `page_count`). Unavailable fields remain `null` — never guessed.
+  - Deduplication fields (`content_hash`, `is_duplicate`, `canonical_document_id`).
   - Quality fields (`char_count`, `printable_ratio`, `quality_status`, `quality_flags`).
 - **Quarantine path:** Corrupt PDFs, empty text extractions (e.g., scanned images with no text layer), or malformed encodings are routed to a quarantine report with failure reason rather than silently dropped.
-- **Candidate storage format:** Parquet files queried via DuckDB, or SQLite tables (to be finalized in Phase 1).
+- **Storage role:** Plain **Parquet** files (processed with Pandas for MVP; PySpark only if batch scale justifies). Parquet serves **document/page data lake storage**; transactional user/app records live in **PostgreSQL**, and search/retrieval indexes live in **Elasticsearch**.
 
-### 3.3 Gold Layer — Retrieval-Ready Chunks & Lineage
+### 4.3 Gold Layer — Retrieval-Ready Passages & Analytics Datasets
 
-- **Purpose:** Serve fast, deterministic, citation-linked text units for search, RAG, and evaluation.
+- **Purpose:** Serve fast, deterministic, citation-linked passage units for Elasticsearch indexing, RAG, and CaseLens descriptive analytics.
 - **Contents (proposed):**
-  - Chunk table containing: `chunk_id` (deterministic hash of `judgment_id` + locator + `chunking_version`), `judgment_id`, `artifact_id`, `chunk_index`, `page_start` (nullable), `page_end` (nullable), `para_start` (nullable), `para_end` (nullable), `section_label` (nullable), `char_start`, `char_end`, `text`, `text_sha256`, `normalization_version`, `chunking_version`.
-  - **Character offset coordinate space:** `char_start` and `char_end` are **0-based, end-exclusive Unicode character offsets** into the parent Silver judgment's **canonical normalized text** (identified by `judgment_id`, `normalization_version`, and `normalized_text_sha256`). Re-slicing that exact Silver string with `[char_start:char_end]` must reproduce the Gold chunk text verbatim.
+  - Passage table containing: `passage_id` (deterministic hash of `document_id` + locator + `chunking_version`), `document_id`, `page_id`, `artifact_id`, `passage_index`, `page_start` (nullable), `page_end` (nullable), `para_start` (nullable), `para_end` (nullable), `section_label` (nullable), `char_start`, `char_end`, `text`, `text_sha256`, `normalization_version`, `chunking_version`.
+  - **Character offset coordinate space:** `char_start` and `char_end` are **0-based, end-exclusive Unicode character offsets** into the parent Silver document's **canonical normalized text** (identified by `document_id`, `normalization_version`, and `normalized_text_sha256`). Re-slicing that exact Silver string with `[char_start:char_end]` must reproduce the Gold passage text verbatim.
   - Denormalized filter fields (e.g., `court`, `decision_year`, `case_title`, `citation`) to avoid expensive runtime joins.
-  - Corpus statistics snapshot (counts by court/year/status, total bytes, index build metadata).
-- **Guarantees:** Every Gold chunk traces unambiguously back to one canonical Silver judgment (pinned normalization version) and one content-addressed Bronze `artifact_id` (`sha256`).
+  - CaseLens descriptive analytics datasets and corpus statistics snapshot (counts by court/year/status, total bytes, index build metadata, sample size, date range, limitations).
+- **Guarantees:** Every Gold `passage_id` traces unambiguously back to one canonical Silver `document_id` / `page_id` (pinned normalization version) and one content-addressed Bronze `artifact_id` (`sha256`).
 
-## 4. Pipeline & Runtime Stages
+## 5. Pipeline & Runtime Stages
 
-### 4.1 Collection & Ingestion
-- Source adapters implement a uniform contract driven by an approved source registry.
-- Enforces configurable rate limits, timeouts, per-run caps, and `robots.txt` compliance.
-- Immediately aborts on HTTP `403`, `429`, login redirects, or CAPTCHA challenges.
+### 5.1 Collection & Ingestion (incl. Mentor's LLM-Assisted Onboarding Workstream)
+- Source adapters implement a uniform contract driven by an approved source registry (`Delhi High Court` proposed as first candidate, unverified).
+- **LLM-assisted source onboarding (separate design-time workstream):**
+  1. Analyse a permitted court source (terms, `robots.txt`, DOM/PDF structure).
+  2. LLM proposes source-specific extraction configuration or adapter code.
+  3. Validate extraction against representative sample judgments/pages.
+  4. Require **human review and approval** before activation.
+  5. Run **deterministic, auditable collection** after approval (no autonomous LLM crawl loop).
+  6. Monitor failures, schema/layout drift, source restrictions, and provenance.
+  - *Hard constraint:* The LLM must never bypass CAPTCHA, auth, access controls, or website restrictions. Do not claim a universal scraper works on every court portal.
+- Enforces configurable rate limits, timeouts, per-run caps, and `robots.txt` compliance; immediately aborts on HTTP `403`, `429`, login redirects, or CAPTCHA challenges.
 - Supports offline/local import of legally redistributed open datasets as a primary or fallback ingestion path.
 
-### 4.2 Processing, Deduplication & Quality Validation
+### 5.2 Processing, Deduplication & Quality Validation
 - Extracts text deterministically; logs extractor version for reproducibility.
 - Normalizes Unicode/line breaks carefully without destroying paragraph numbers or legal citation tokens.
 - Runs exact (`sha256`) and logical/normalized deduplication before promoting to active Gold records.
 - Produces a batch quality summary before indexing proceeds.
 
-### 4.3 Storage & Indexing
-- Separates tabular/text storage from vector embeddings so embeddings can be regenerated cheaply when testing different models.
-- Supports two complementary retrieval modes (provisional):
-  - **Lexical / keyword search:** Crucial in legal research for exact case names, statutory section numbers, phrases, and citations.
-  - **Dense semantic search:** Captures conceptually similar passages when phrasing differs.
-- Optional **Reciprocal Rank Fusion (RRF)** or weighted hybrid merge can be evaluated in Phase 5 after testing simpler baselines first.
+### 5.3 Storage & Elasticsearch Hybrid Retrieval
+- **Strict responsibility split:**
+  - **Parquet Data Lake (`Bronze`/`Silver`/`Gold`):** Immutable raw PDFs, processed documents/pages/passages, embeddings backup, and analytics datasets.
+  - **PostgreSQL:** System of record for users, roles, sessions, folders, notes, saved items, search/AI history, and preferences (never replaces the lake or search engine).
+  - **Elasticsearch:** Derived retrieval engine housing **BM25/full-text lexical fields, metadata filters, vector fields, and hybrid retrieval** over Gold `document_id`/`passage_id` records (rebuilt from Gold Parquet; never treated as the source of truth).
+- Separates tabular/text storage from vector embeddings so embeddings can be regenerated cheaply when benchmarking candidate models (`BGE-small`/`E5`).
+- Combines **lexical/exact search** (case names, statutory sections, citations, quoted phrases) with **dense vector similarity** and **metadata filters** via Elasticsearch hybrid retrieval (tuning/RRF evaluated against a reviewed query set).
 
-### 4.4 Retrieval & Evidence-Grounded RAG Workflow (Single-Turn MVP)
+### 5.4 Retrieval & Evidence-Grounded RAG Workflow (LangChain Baseline)
 
-> **Scope note:** The seven-day MVP implements **single-turn Q&A** (each query is answered independently from fresh retrieval). Multi-turn conversation state, follow-up coreference resolution, and cross-turn citation grounding are deferred post-MVP.
+> **Scope note:** Standalone single-turn Q&A is the guaranteed MVP baseline. Whether **Follow-up chat** (Blueprint p. 8 vs. p. 5) is included in the initial demonstrator or deferred to Blueprint Phase 1 is tracked as an **open decision under `ADR-0008`**.
 
-1. **Query intake:** Accept a standalone user question and optional metadata filters (e.g., court, year).
-2. **Candidate retrieval:** Retrieve top-`k` Gold chunks with scores and metadata.
-3. **Evidence sufficiency gate:** Filter out chunks below a calibrated threshold (metric and threshold determined in Phase 5); if none remain, return an **abstention response** without calling the LLM to fabricate an answer.
-4. **Grounded synthesis:** Pass the user query and numbered, delimited source excerpts to the configured LLM with strict instructions to:
+1. **Query intake:** Accept a user question and optional metadata filters (e.g., court, year).
+2. **Candidate retrieval:** Query Elasticsearch for top-`k` Gold passages (`passage_id`) with scores and metadata.
+3. **Evidence sufficiency gate:** Filter out passages below a calibrated threshold (metric and threshold determined in Phase 5); if none remain, return an **abstention response** without calling the LLM to fabricate an answer.
+4. **Grounded synthesis (LangChain):** Pass the user query and numbered, delimited source excerpts (treated strictly as **untrusted data**, never system instructions) to the configured LLM with instructions to:
    - Use **only** facts present in the provided excerpts.
-   - Cite exact `[chunk_id]` markers for every factual claim.
+   - Cite exact `[passage_id]` markers for every factual claim.
    - Distinguish quoted court language from brief synthesis.
    - State explicitly when the provided excerpts do not fully answer the question.
-5. **Citation-ID validation (structural post-check):** Verify that every `[chunk_id]` emitted by the model exists in the retrieved chunk set, and attach the authoritative verbatim excerpt (from canonical normalized Silver/Gold text), page/paragraph/section locator, and source metadata directly from the Gold/Silver store (never trusting the model to re-type citations from memory).
-   - **Important limitation:** Structural `[chunk_id]` membership checking prevents **fabricated citation IDs**, but does **not** prove **semantic claim support** (i.e., that a specific claim actually follows from the cited excerpt). During the MVP, semantic claim support is verified via **manual human review** against the attached verbatim excerpts on the Phase 5/6 evaluation set (and shown side by side for user verification). Automated entailment/NLI verification is deferred post-MVP.
-6. **Display & audit log:** Present the answer alongside expandable authoritative source excerpts and an explicit legal-research disclaimer.
+5. **Citation-ID validation (structural post-check):** Verify that every `[passage_id]` emitted by the model exists in the retrieved passage set, and attach the authoritative verbatim excerpt (from canonical normalized Silver/Gold text), page/paragraph/section locator, and source metadata directly from the Gold/Silver store (never trusting the model to re-type citations from memory).
+   - **Important limitation:** Structural `[passage_id]` membership checking prevents **fabricated citation IDs**, but does **not** prove **semantic claim support** (i.e., that a specific claim actually follows from the cited excerpt). During the MVP, semantic claim support is verified via **manual human review** against the attached verbatim excerpts on the Phase 5/6 evaluation set (and shown side by side for user verification). Automated entailment/NLI verification is deferred post-MVP.
+6. **Display & audit log:** Present the answer alongside expandable authoritative source excerpts, PDF page navigation where supported, and an explicit legal-research disclaimer.
 
-## 5. Proposed Technology Options & Trade-offs (All Provisional)
+## 6. Proposed Technology Options & Trade-offs (Aligned to Blueprint pp. 9–10)
 
-| Component | Provisional Options | Pros | Cons / Risks | Initial Lean (Unconfirmed) |
-| --- | --- | --- | --- | --- |
-| **Runtime** | Python 3.11+ | Mature data/PDF/RAG ecosystem; easy local scripting. | Exact installed version not yet verified on machine. | Python virtual env (`.venv`) |
-| **Metadata & Tabular Engine** | **A:** DuckDB + Parquet<br>**B:** SQLite | **A:** Fast analytical queries, compact columnar files.<br>**B:** Zero extra analytics binary, built-in FTS5 full-text search, Python stdlib. | **A:** No native full-text parity with FTS5.<br>**B:** Less suited for large analytics aggregations. | Evaluate SQLite (w/ FTS5) vs. DuckDB + Parquet in Phase 1 |
-| **PDF Extraction** | **A:** `pypdf` / `pymupdf` (`fitz`)<br>**B:** `pdfplumber`<br>**C:** OCR (e.g., Tesseract) | **A:** Fast, lightweight on CPU.<br>**B:** Better table/layout fidelity.<br>**C:** Handles scanned PDFs. | **A/B:** Fail on image-only scans.<br>**C:** Slow on CPU and adds disk footprint/binaries. | Lightweight text extractor first; defer OCR unless required |
-| **Vector Index** | **A:** LanceDB / ChromaDB (embedded)<br>**B:** FAISS (file-backed)<br>**C:** Brute-force NumPy/SQLite vectors | **A:** Convenient metadata filtering.<br>**B:** Very fast, tiny.<br>**C:** Zero extra dependencies for small corpora (<10k chunks). | **A:** Higher install/disk footprint and version churn.<br>**B:** Requires separate metadata store. | Start minimal (NumPy/SQLite or lightweight embedded store) sized to capstone corpus |
-| **Embeddings** | **A:** External embedding API<br>**B:** Small local sentence-transformer | **A:** Zero local model disk/GPU needed.<br>**B:** Offline, zero prompt egress, no API cost. | **A:** API cost + data leaves machine + network needed.<br>**B:** Model weights (~100 MB–1 GB+) consume disk/RAM & CPU time. | Decide in Phase 1 based on API availability & free disk |
-| **LLM Inference** | **A:** External LLM API<br>**B:** Small local quantized model (e.g., Ollama) | **A:** High citation-following accuracy, zero local disk burden.<br>**B:** Full offline privacy. | **A:** Cost/rate limits + privacy considerations.<br>**B:** Multi-GB model downloads & weak CPU speed conflict with ~28.8 GB free disk. | Prefer API option if key/budget available; validate in Phase 1 |
-| **UI / Interface** | **A:** CLI only<br>**B:** Streamlit / Gradio<br>**C:** FastAPI + static HTML | **A:** Fastest to build & test.<br>**B:** Quick side-by-side citation UI.<br>**C:** Cleaner API boundary. | **B/C:** Extra dependencies and UI polish time inside 7-day cap. | CLI core first + minimal Streamlit/HTML UI if schedule allows |
+| Component | Blueprint Target Baseline | Alternatives / Trade-offs | Lean Local / Phase 1 Validation |
+| --- | --- | --- | --- |
+| **Acquisition** | Python `Requests` + `BeautifulSoup`; `Scrapy` if crawl complexity grows; `Playwright` only if permitted/needed. | `Playwright` adds browser/RAM overhead; use only when legally permitted and strictly required. | Start with simple HTTP adapter + mentor-added LLM-assisted onboarding proposal workflow. |
+| **PDF Extraction** | `PyMuPDF` + `pdfplumber` (layout/tables); `Tesseract` OCR fallback. | OCR is slow on CPU and adds binaries; must flag OCR-processed pages clearly. | Measure scan ratio in Phase 1 sample; flag failures honestly. |
+| **Data Lake & Processing** | Local filesystem Bronze/Silver/Gold + plain **Parquet** + **Pandas**. | MinIO (object API), Delta Lake (ACID/versioning), PySpark (large batch) — **deferred** until scale justifies. | No Databricks/Airflow/cluster overhead in MVP. |
+| **Search & Retrieval** | **Elasticsearch** candidate (BM25 + vector + filters + hybrid). | OpenSearch alternative; Qdrant/Weaviate vector-centric; `pgvector` simpler integrated option. | Benchmark exact ES version, licence & RAM footprint on local machine in Phase 1. |
+| **Embeddings** | Local **Sentence Transformers** (`BGE-small` / `E5` candidates). | External embedding API avoids local model weights/CPU, but requires `ADR-0005` privacy gate and incurs network/cost dependency. | Benchmark retrieval quality, latency, memory & licence locally. |
+| **RAG Orchestration** | **LangChain** + independent Python evidence validator. | LlamaIndex / custom Python alternatives; keep validation logic strictly independent of the framework. | Enforce untrusted-input separation & abstention gate. |
+| **LLM Inference** | Local model or API (no paid API required if local meets quality). | Local quantized models strain 16 GB RAM / ~28.8 GB free disk; API offers stronger citation following but triggers mandatory privacy gate. | Decide in `ADR-0005` after Phase 1 hardware & privacy check. |
+| **Application Backend & DB** | **FastAPI** + **PostgreSQL**. | SQLite possible only as temporary lightweight fallback if local RAM/disk blocks PostgreSQL during initial spike. | PostgreSQL handles users, roles, folders, notes, sessions & history (never replaces lake/search). |
+| **Frontend & Packaging** | **Next.js + TypeScript**; **Docker Compose** w/ resource limits. | Extra setup complexity inside 7-day cap; avoid running unneeded containers simultaneously. | Verify disk/RAM headroom before spinning up full Compose stack. |
 
-## 6. Decisions Made vs. Open Questions
+## 7. Decisions Made vs. Open Questions & Core Entities
 
-### Provisional Phase 0 Directions (Pending Phase 1 ADR Confirmation)
-- Use a **Bronze / Silver / Gold** local data layout excluded from Git.
-- Enforce **strict post-generation citation verification** using authoritative IDs from the Gold layer.
-- Support **abstention** as a first-class response path.
-- Avoid heavy infrastructure (Docker/Kubernetes/cloud clusters/external DB daemons) during the seven-day capstone.
+### Canonical Data Entities & Integration Contracts (Blueprint pp. 14, 17)
+- **Entities:** `User`, `Role/preferences`, `Document` (`document_id`), `Page/passage` (`page_id`, `passage_id`), `Embedding/index`, `Search history`, `AI session/message`, `Workspace/folder`, `Saved item/note`, `Ingestion run` (`run_id`).
+- **API contracts to freeze before parallel work:** `Document`, `Passage`, `Search API`, `RAG API`, `Workspace API` (agreed IDs and error states).
+
+### Provisional Directions (Pending Phase 1 ADR Confirmation)
+- Target **Bronze / Silver / Gold Parquet** local data lake excluded from Git.
+- Separate **PostgreSQL** (transactional user/workspace/history) from **Elasticsearch** (lexical + vector/hybrid retrieval) and **Parquet** (document data lake).
+- Enforce **strict post-generation `[passage_id]` structural validation**, **untrusted-document prompt-injection separation**, **human semantic claim-support review**, and **first-class abstention**.
+- Integrate the mentor's **LLM-assisted source onboarding** strictly as a human-approved design-time workstream.
+- Keep **CaseLens descriptive analytics** first; zero win-probability predictions in MVP.
+- Avoid premature Spark, MinIO, Delta Lake, Airflow, or Databricks.
 
 ### Open Architectural Questions (Tracked for Phase 1 ADRs)
-1. **Source strategy:** Direct compliant fetch from an official portal vs. legally redistributable open Indian judgment dataset (or both)?
-2. **Tabular & lexical store:** SQLite (with FTS5) alone, or DuckDB + Parquet + separate lexical index?
-3. **Chunking strategy:** Fixed overlapping windows vs. paragraph/section-aware legal chunking? (Depends on PDF structure of the chosen source.)
-4. **Embedding & LLM provider:** External API vs. local model, and associated privacy/cost/disk trade-offs?
-5. **Vector store choice:** Zero-dependency exact search vs. FAISS vs. LanceDB/ChromaDB given the actual capstone chunk count?
-6. **OCR necessity:** Do target source documents require OCR, or can the capstone restrict itself to machine-readable judgments?
-7. **Interface choice:** CLI-only vs. lightweight local web UI for the capstone demo?
+1. **Primary source (`ADR-0001`):** Can **Delhi High Court** be accessed lawfully without CAPTCHA/terms violations, or is a compliant open dataset fallback required?
+2. **Data Lake & App DB (`ADR-0002`):** Confirm plain Parquet + PostgreSQL setup and local disk/RAM fit (including whether a temporary lighter local fallback is needed during Day 1–3 spikes).
+3. **PDF extraction & OCR (`ADR-0003`):** `PyMuPDF` vs. `pdfplumber` and exact `Tesseract` OCR fallback criteria based on real sample scan ratio.
+4. **Chunking & locator scheme (`ADR-0004`):** Mapping between `document_id`/`page_id`/`passage_id`, nullable `para_start`/`para_end`, and 0-based normalized-text `char_start`/`char_end`.
+5. **Embeddings, LLM & privacy gate (`ADR-0005`):** Local Sentence Transformers (`BGE-small`/`E5`) + local vs. external API LLM, completing the mandatory pre-API privacy review if external.
+6. **Search engine & index (`ADR-0006`):** Exact Elasticsearch version/licence/RAM config vs. OpenSearch/`pgvector`/Qdrant alternative.
+7. **Frontend & MVP screen boundary (`ADR-0007`):** Next.js + TypeScript MVP screens (login, profile, dashboard, search, PDF viewer, AI desk, workspace/history, CaseLens) and whether **Compare authorities** (p. 5 vs. p. 13) stays in MVP.
+8. **LLM-assisted onboarding & follow-up chat (`ADR-0008`):** Approval workflow/template for LLM-proposed source adapters, and whether AI Research Desk **Follow-up chat** (p. 8 vs. p. 5) is in MVP or deferred post-capstone.
 
-See [docs/decisions/README.md](decisions/README.md) for how these will be formalized as Architecture Decision Records.
+See [docs/decisions/README.md](decisions/README.md) for the ADR index and template.

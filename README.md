@@ -1,10 +1,25 @@
 # NyayaDesk
 
-> **Status:** Phase 0 — Documentation Foundation (Pre-implementation). No application code, data pipeline, ingestion scripts, or RAG components have been built yet.
+> **Status:** Phase 0.2 — Documentation Aligned with Authoritative Product Blueprint (Pre-implementation). No application code, data pipeline, ingestion scripts, search index, API, UI, or RAG components have been built yet.
+
+> **Authoritative Blueprint:** `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (18 pages; untracked/ignored in Git). See [docs/PRODUCT_BLUEPRINT_ALIGNMENT.md](docs/PRODUCT_BLUEPRINT_ALIGNMENT.md) for full hierarchy, MVP vs. future mapping, and page traceability.
+
+## Document Authority & Decision Hierarchy
+
+1. **Approved product blueprint** (`NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` — awaiting final formal sign-off).
+2. **Recorded mentor-approved additions and decisions** (CDAC Project Engineer's LLM-assisted reusable court-source onboarding workflow).
+3. **Project requirements** ([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
+4. **Architecture, governance, and delivery documentation** ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md), [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), and [docs/decisions/README.md](docs/decisions/README.md)).
 
 ## Project Overview
 
-**NyayaDesk** is an evidence-first Indian legal intelligence and research workspace. It is designed to collect legally accessible Indian court judgments, process and organize them through a reproducible data engineering pipeline, index relevant legal text and metadata, and support grounded legal research through citation-backed Q&A Retrieval-Augmented Generation (RAG) — with multi-turn conversational follow-ups deferred beyond the initial seven-day MVP.
+**NyayaDesk** is an **evidence-first Indian Legal Intelligence and Research Workspace** connecting:
+
+**Discovery → Verification → Research → Organisation → Analytics**
+
+It is designed to collect legally accessible Indian court judgments (starting with one permitted source — **Delhi High Court proposed**, subject to access validation), process and organize them through a Bronze/Silver/Gold data lake pipeline, index them for lexical/vector/hybrid retrieval, and provide an authenticated workspace combining search, original PDF verification, citation-backed RAG research, saved folders/notes/history, and descriptive CaseLens analytics.
+
+NyayaDesk is **not** merely a chatbot for uploaded PDFs, a standalone web scraper, or a generic RAG demonstration.
 
 ## Problem Statement
 
@@ -23,7 +38,7 @@ Core objectives:
 
 1. **Legally compliant provenance:** Collect only judgments that are legally accessible without bypassing authentication, CAPTCHAs, or website terms.
 2. **Structured data engineering:** Transform raw judgment files into versioned, auditable **Bronze**, **Silver**, and **Gold** data layers with deduplication and explicit quality checks.
-3. **Traceable retrieval:** Index structured metadata and chunked legal text with persistent pointers back to the source judgment, page, and paragraph/span.
+3. **Traceable retrieval:** Index structured metadata and legal passages (`document_id`, `page_id`, `passage_id`) with persistent pointers back to the source document, page, and nullable paragraph/character span.
 4. **Evidence-grounded RAG:** Generate concise, citation-backed research answers and explicitly abstain or flag uncertainty when supporting evidence is insufficient or absent.
 5. **Resource-conscious engineering:** Fit within a constrained local Windows development environment (~28.8 GB free disk baseline reported at setup) and a seven-day capstone delivery window.
 
@@ -37,48 +52,52 @@ Core objectives:
 
 > **Disclaimer:** NyayaDesk is a research and educational tool. It does not constitute legal advice, and AI-generated syntheses must always be verified against the official primary court record.
 
-## Planned Capabilities
+## Planned Capabilities (Not Yet Implemented)
 
-All capabilities below are **planned** and **not yet implemented**:
+All capabilities below are **planned** and **not yet implemented**. See [docs/PRODUCT_BLUEPRINT_ALIGNMENT.md](docs/PRODUCT_BLUEPRINT_ALIGNMENT.md) for the full 20-module map separating **MVP** from **Later** evolution:
 
-- Compliant judgment acquisition and provenance logging (source URL, retrieval timestamp, checksum, license/access note).
-- Text extraction, normalization, metadata parsing, deduplication, and quality scoring across Bronze → Silver → Gold layers.
-- Hybrid or combined metadata filtering and semantic/keyword retrieval over indexed judgment chunks.
-- Single-turn, citation-grounded Q&A RAG interface returning answers paired with inline source citations, verbatim passage excerpts, and abstention indicators (multi-turn conversational RAG is deferred post-MVP).
-- Lightweight inspection and evaluation workflow (golden question set, citation accuracy checks, pipeline audit reports).
+- **Compliant judgment acquisition & provenance:** Incremental collection from one permitted source (Delhi High Court proposed, unverified), raw PDF preservation, source URL, UTC timestamp, and SHA-256 hash.
+- **Additional mentor requirement — LLM-assisted source onboarding:** Reusable workflow where an LLM proposes source-specific extraction configs/adapters, validated on representative samples, approved by a human, and executed deterministically without bypassing access controls.
+- **Bronze → Silver → Gold Data Lake:** Page-level PDF extraction, normalization, deduplication, quality scoring, and Parquet storage.
+- **Authenticated workspace core:** Basic login, profile, role selection, dashboard, per-user folders/bookmarks/notes, and private history.
+- **Search, verification & evidence-grounded AI:** Global hybrid search (lexical + vector + filters), original PDF viewer navigated to cited pages, LangChain-based AI Research Desk with citations and abstention, and structural + human claim-support validation.
+- **CaseLens descriptive analytics:** Corpus coverage, volume/distribution charts with sample size, date range, source coverage, and limitations (no individual win-probability predictions in MVP).
+- **Later product evolution (Blueprint Phases 1–4):** Student Study Workspace, Advocate Workspace, Academic Research Workspace, Legal Pulse, Case Portfolio & alerts, Reports & sharing, Notifications, and Plans & billing.
 
-## Technology Direction (Provisional)
+## Target Technology Direction (Provisional Until Validated)
 
-No technology choice is locked until validated in Phase 1. Provisional candidates include:
+Per the authoritative blueprint (pp. 9–10, 13, 18), target architecture baseline (start lean; validate RAM/disk before launching heavy services concurrently):
 
-- **Language & runtime:** Python (exact minor version to be confirmed locally in Phase 1).
-- **Storage & tabular processing:** Local filesystem layers plus lightweight embedded formats/engines such as Parquet, DuckDB, or SQLite.
-- **Document extraction:** Lightweight PDF text extraction libraries first; OCR only evaluated if strictly needed and feasible within local storage/compute limits.
-- **Indexing & retrieval:** Embedded vector store and/or full-text search (e.g., SQLite FTS5 + lightweight vector index) rather than always-on server databases.
-- **LLM & embeddings:** External API-based provider or small quantized/lightweight local models — to be decided based on cost, privacy, latency, and disk budget.
-- **Interface & API:** Minimal local UI/CLI (e.g., Streamlit or FastAPI + thin frontend) scoped to the capstone timeframe.
+- **Acquisition:** Python (`Requests` + `BeautifulSoup`; `Scrapy` if crawl complexity grows; `Playwright` only if permitted/needed) + LLM-assisted onboarding workstream (design-time proposal only).
+- **Data Lake & processing:** Local filesystem Bronze/Silver/Gold + plain **Parquet**; Pandas for small MVP (PySpark/MinIO/Delta Lake only if scale justifies); `PyMuPDF`/`pdfplumber` + `Tesseract` OCR fallback.
+- **Search & retrieval:** **Elasticsearch** candidate (BM25 + vector + filters + hybrid; benchmark version/licence; alternatives: OpenSearch, Qdrant/Weaviate, `pgvector`).
+- **AI orchestration & embeddings:** **LangChain** orchestration with independent validation; local **Sentence Transformers** (`BGE-small`/`E5` candidates; no paid API required if local meets quality).
+- **Application backend & DB:** **FastAPI** + **PostgreSQL** (users, roles, folders, notes, sessions, history).
+- **Frontend & packaging:** **Next.js + TypeScript**; Docker Compose with resource limits.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/decisions/README.md](docs/decisions/README.md) for trade-offs and open decisions.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/decisions/README.md](docs/decisions/README.md) for trade-offs, lean local fallback considerations, and open decisions.
 
 ## Current Development Status
 
 | Phase | Description | Status |
 | --- | --- | --- |
-| Phase 0 | Workspace isolation, Git/GitHub setup, documentation foundation | **In Progress (Docs created; awaiting review)** |
-| Phase 1 | Environment audit, source feasibility & legal access check, ADR lock-in | Not started |
-| Phase 2 | Bronze ingestion & provenance logging | Not started |
-| Phase 3 | Silver extraction, cleaning, deduplication & quality checks | Not started |
-| Phase 4 | Gold curation, chunking & indexing | Not started |
-| Phase 5 | Retrieval & evidence-grounded RAG workflow | Not started |
-| Phase 6 | Minimal user interface, evaluation & capstone hardening | Not started |
+| Phase 0 | Workspace isolation, Git/GitHub baseline, documentation foundation & baseline commit (`9ce8b36`) | **Completed (Docs aligned in Phase 0.2; awaiting review)** |
+| Phase 1 | Source audit (Delhi High Court proposed), terms/access check, schema/env & ADR lock-in | Not started |
+| Phase 2 | Acquisition adapter, Bronze raw storage & provenance | Not started |
+| Phase 3 | Silver PDF extraction, page text, normalisation, deduplication & Parquet zones | Not started |
+| Phase 4 | Gold chunking, embeddings, Elasticsearch indexing & hybrid retrieval | Not started |
+| Phase 5 | LangChain RAG, citations, evidence validation & abstention | Not started |
+| Phase 6 | FastAPI + Next.js core workspace (login, search, viewer, AI desk, history/save) | Not started |
+| Phase 7 | CaseLens descriptive analytics, integration, QA, docs & demo | Not started |
 
 ## Documentation Index
 
-- [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md) — In-scope/out-of-scope boundaries, personas, seven-day capstone constraints.
+- [docs/PRODUCT_BLUEPRINT_ALIGNMENT.md](docs/PRODUCT_BLUEPRINT_ALIGNMENT.md) — Product vision, 20-module map, MVP vs. Later, mentor addition, PDF traceability matrix, open decisions.
+- [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md) — MVP boundaries, user segments/journeys, out-of-scope list, seven-day constraints.
 - [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) — Functional/non-functional requirements, acceptance criteria, unverified requirements.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Proposed Bronze/Silver/Gold architecture, RAG workflow, trade-offs, open questions.
-- [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md) — Provenance, licensing, robots.txt/terms, rate limits, no-bypass rules, PII/secrets handling.
-- [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Phased plan, deliverables, checkpoints, risks, resource constraints.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Target architecture baseline, Bronze/Silver/Gold + Parquet, Elasticsearch + LangChain + FastAPI + PostgreSQL + Next.js, LLM-assisted onboarding, open questions.
+- [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md) — Provenance, licensing, robots.txt/terms, rate limits, no-bypass rules, prompt-injection & PII/secrets handling.
+- [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Blueprint-aligned seven-day sequence, cut-lines, post-capstone evolution, risks, resource constraints.
 - [docs/decisions/README.md](docs/decisions/README.md) — Architecture Decision Record (ADR) index and template.
 
 ## How to Contribute
@@ -89,4 +108,4 @@ This repository is currently private and in its initial documentation phase. The
 2. **Never commit secrets or raw datasets:** Copy `.env.example` to `.env` locally (once configuration is defined). `.env`, downloaded PDFs, generated datasets, and model caches are excluded by `.gitignore`.
 3. **Record significant design changes:** Document architectural choices and trade-offs as ADRs under `docs/decisions/` before implementing them.
 4. **Keep changes verifiable and compliant:** Do not add scrapers that bypass access controls, CAPTCHAs, or terms of service. Include clear validation steps with every functional change.
-5. **Respect branch hygiene:** Work via focused commits or branches off `main` once the Phase 0 baseline commit is approved.
+5. **Respect branch hygiene:** Work via focused commits or branches off `main` (Phase 0 baseline commit `9ce8b36` is already on `main`).

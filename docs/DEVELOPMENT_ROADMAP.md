@@ -1,42 +1,46 @@
 # NyayaDesk — Development Roadmap
 
-> **Document Status:** Draft — Phase 0 (Documentation Foundation). Aligned to a **seven-day capstone** schedule on a single Windows workstation with limited free storage (~28.8 GB baseline reported in Phase 0). All future phases require approval before execution.
+> **Document Status:** Draft — Phase 0.2 (Aligned to Blueprint pp. 13–15, 18 and CDAC mentor addition). Seven-day execution is **conditional on source access and local setup**. All implementation phases require approval before execution.
 
-## 1. Phased Implementation Plan
+## 1. Blueprint Seven-Day Execution Sequence (Conditional on Access & Setup)
 
-| Phase | Target Window | Objective | Key Deliverables | Dependencies |
-| --- | --- | --- | --- | --- |
-| **Phase 0: Documentation Foundation** | Day 1 (AM) | Establish isolated workspace, Git/GitHub baseline, and core governance/architecture docs. | `README.md`, `.gitignore`, `.env.example`, `docs/*.md`, `docs/decisions/README.md`, reviewed fixes. | User review & approval *(current gate)*. |
-| **Phase 0 Baseline Commit** | Day 1 (AM→PM gate) | Commit the approved, verified Phase 0 documentation baseline to `main` (and push only upon explicit approval). | Clean Phase 0 Git baseline commit (`git status` clean, zero secrets/data tracked). | Phase 0 review approved. |
-| **Phase 1: Environment & Source Feasibility** | Day 1 (PM) *(may spill into Day 2 AM)* | Verify local Python/tools/disk headroom; legally validate candidate judgment source(s) (including applicable Indian legal reproduction/data-protection checks); lock all MVP ADRs. | Environment audit note, approved source registry entry (`robots.txt`/terms compliance summary; raw snapshots in `/data/audit/source_terms/`), ADRs `ADR-0001`–`ADR-0007` (source, storage/lexical, extraction/OCR, chunking/locator, embedding/LLM & privacy review, vector index, UI). | Phase 0 baseline committed. |
-| **Phase 2: Bronze Ingestion & Provenance** | Day 2 | Build minimal compliant ingestion/import path and immutable Bronze storage with manifests (`artifact_id` vs. `ingestion_event_id`). | Configurable ingest/import script, manifest schema, dry-run & rate-limit/halt logic, small verified sample batch (local, untracked). | Phase 1 approved source & ADRs. |
-| **Phase 3: Silver Extraction & Data Quality** | Day 3 | Extract text, parse reliably available metadata, deduplicate, quarantine failures, generate quality report. | Silver pipeline module (pinned `extractor_version`/`normalization_version`), deduplication logic, automated quality validator, quarantine report, reconciliation counts (Bronze → Silver). | Phase 2 Bronze sample. |
-| **Phase 4: Gold Layer & Indexing** | Day 4 | Build deterministic citation-linked chunks (`para_start`/`para_end` nullable, `char_start`/`char_end` offsets) and local keyword/semantic index. | Gold chunk schema & generator, lineage verifier, local index builder, corpus stats snapshot. | Phase 3 Silver outputs & quality gate. |
-| **Phase 5: Retrieval & Grounded RAG** | Day 5 | Implement single-turn retrieval, evidence threshold gate, strict citation prompt, structural `[chunk_id]` validator, and abstention path. | Retrieval module, RAG orchestrator, citation-ID validator, abstention handling, CLI query runner, manual spot-check of claim support. | Phase 4 Gold index & `ADR-0005` privacy review approved. |
-| **Phase 6: Evaluation, Hardening & Optional UI** | Day 6–7 | Execute grounded human-reviewed evaluation set, fix critical defects, polish docs/demo; add thin local UI **only if** core gates pass with time left. | Grounded evaluation report (10–20 in-corpus + 3–5 out-of-corpus queries, manual claim-support review), reproduction steps in `README.md`, optional CLI→UI wrapper, final repo hygiene check. | Phase 5 CLI RAG working end to end. |
+| Day / Phase | Workstream | Key Deliverables / Exit Evidence | Dependencies |
+| --- | --- | --- | --- |
+| **Phase 0 (Completed)** | Documentation foundation, Phase 0.1 fixes, baseline commit (`9ce8b36`) & Phase 0.2 blueprint alignment | Committed docs + [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md); `reference/` PDF ignored. | Review & approval *(current gate)*. |
+| **Day 1 — Phase 1** | Source audit (**Delhi High Court proposed**), terms/access & Indian legal reproduction/data-protection check, schema/integration contracts, env & RAM/disk check, ADRs `ADR-0001`–`ADR-0008` freeze *(incl. LLM-assisted onboarding workstream design)* | Source decision (`ADR-0001`), sample records, compliance summary (`/data/audit/source_terms/` ignored), reproducible setup & architecture freeze. | Phase 0.2 review approved. |
+| **Day 2 — Phase 2** | Acquisition adapter (human-approved config if LLM-assisted), PDF download, incremental fetch, raw metadata, retries & provenance | Repeatable deterministic ingestion run, immutable Bronze artifacts (`artifact_id` + `ingestion_event_id`), ingestion logs. | Day 1 source & `ADR-0001`/`ADR-0008`. |
+| **Day 3 — Phase 3** | PDF extraction (`PyMuPDF`/`pdfplumber`; OCR fallback flagged), page records, normalisation, deduplication, Parquet Silver/Gold zones | Quality report: pages, failures, metadata checks, reconciliation counts (Bronze → Silver → Gold). | Day 2 Bronze batch. |
+| **Day 4 — Phase 4** | Chunking (stable `document_id`/`page_id`/`passage_id`, nullable `para_start`/`para_end`, normalized offsets), local embeddings, **Elasticsearch** indexing & hybrid retrieval | Reviewed query set, stable passage IDs, reproducible index build. | Day 3 Parquet outputs & `ADR-0004`/`ADR-0006`. |
+| **Day 5 — Phase 5** | **LangChain** RAG, untrusted-input prompts, structural citation validation, human claim-support spot-check & abstention | Grounded responses, unanswerable query tests (100% abstention target), `ADR-0005` privacy gate completed if external API used. | Day 4 Elasticsearch index & `ADR-0005`. |
+| **Day 6 — Phase 6** | **FastAPI + PostgreSQL + Next.js**: basic login/profile, **Home dashboard** (recent activity), search, judgment/PDF viewer (cited page nav), AI Research Desk, basic history/save & user isolation, **Admin** run logs view | One authenticated end-to-end journey + `User A` cannot access `User B`'s private data; run logs visible. | Day 5 RAG API & integration contracts. |
+| **Day 7 — Phase 7** | **CaseLens** descriptive charts (sample size/date range/coverage/limitations), **Help & trust** limitations/feedback page, integration, QA, docs & demo | Demo, limitations/feedback visible, manually reviewed evaluation report, handover & clean `git status`. | Day 6 authenticated end-to-end journey. |
 
-> **Schedule note:** Legal source verification in Phase 1 frequently takes longer than half a day. If Phase 1 uncovers major access restrictions or document-scan issues, Days 2–3 may pivot to an approved, legally redistributable open dataset rather than losing capstone days to fragile scraping.
+> **Schedule & team-size caveat:** The seven-day plan is a **demonstrator target conditional on access, hardware, and mentor agreement** (Blueprint p. 2, p. 13). Blueprint p. 14 assumes a four-person workstream model (Product, Data/Lake, Search/AI, App/UX + Shared QA); for a single primary developer on a 16 GB RAM / ~28.8 GB free disk laptop, a **staged 2–3 week build** may be more realistic. Apply the cut-lines below rather than claiming production readiness.
 
-### Explicit MVP Cut-Lines (If Behind Schedule)
+### Explicit MVP Cut-Lines (If Behind Schedule or Resource-Constrained)
 
-When schedule pressure arises inside the seven-day window, cut scope strictly in this order — **never** compromise evidence lineage, legal compliance, citation validation, or evaluation:
+1. **Cut / defer first:** Compare authorities (`p. 5` vs. `p. 13`), Follow-up chat (`p. 8` vs. `p. 5`; open decision in `ADR-0008`), optional statute tagging (`FR-15`), OCR execution on large scans (`FR-14`).
+2. **Simplify second:** Keep **Home dashboard**, **Admin run logs**, and **Help & trust limitations/feedback** as minimal/lightweight views (e.g., simple list/JSON/banner) while preserving the authenticated FastAPI + Next.js end-to-end journey; defer hybrid RRF tuning beyond simplest validated baseline; pause non-essential containers when low on RAM/disk.
+3. **Never cut:** Source compliance/terms audit & privacy gate, Bronze→Silver→Gold provenance (`artifact_id`, `ingestion_event_id`, `document_id`, `page_id`, `passage_id`), user-isolation auth check, structural citation-ID validation, abstention on insufficient evidence, CaseLens limitations/no-predictions rule, and manually reviewed evaluation set.
 
-1. **Cut first:** Local web UI (retain the CLI query interface only).
-2. **Cut second:** Statutory/citation tag extraction (`FR-15`) and OCR fallback (`FR-14`).
-3. **Cut third:** Hybrid RRF fusion tuning (ship the simplest validated lexical or semantic baseline).
-4. **Never cut:** Source compliance/terms audit & privacy gate, Bronze→Silver→Gold provenance (`artifact_id`, `ingestion_event_id`, `chunk_id`), structural `[chunk_id]` validation, abstention on insufficient evidence, and the grounded human-reviewed evaluation set.
+### Post-Capstone Evolution (Blueprint p. 15)
+- **Blueprint Phase 1 — Reliable workspace:** Better ranking, richer folders/notes, case comparison, exportable briefs, tutorial, profile/settings.
+- **Blueprint Phase 2 — Professional workflows:** Advocate workspace, researcher notebook, sharing, verified case portfolio, alerts, client-safe reports.
+- **Blueprint Phase 3 — Coverage & intelligence:** More court connectors, citation graph, Legal Pulse, expanded analytics & carefully evaluated ML.
+- **Blueprint Phase 4 — Commercial platform:** Institutional accounts, billing, administration, support, monitoring & governance.
 
 ## 2. Testing & Validation Checkpoints
 
 Each phase ends with an explicit pass/fail checkpoint before moving on:
 
-- **Checkpoint 0 (End of Phase 0 — current):** All 9 foundation files present, internally consistent, no secrets, `.gitignore` verified via `git check-ignore`, no unrelated repos touched.
-- **Checkpoint 1 (End of Phase 1):** Source legality/terms reviewed with zero CAPTCHA/auth bypass; Python version and free disk space verified; core ADRs accepted; project disk budget set (provisional target ≤ 3–5 GB).
-- **Checkpoint 2 (End of Phase 2):** Small raw batch lands in Bronze with valid manifest records; 100% SHA-256 verification; re-run does not create duplicate manifest chaos; zero blocked/CAPTCHA bypass behavior.
-- **Checkpoint 3 (End of Phase 3):** Non-empty text extracted cleanly for machine-readable files; empty/corrupt files quarantined (not silently dropped); duplicate detection verified; quality report reconciles `total = passed + warned + quarantined`.
-- **Checkpoint 4 (End of Phase 4):** Every Gold chunk deterministically resolves to parent Silver record and Bronze checksum; index builds cleanly from scratch; sample metadata filter + keyword/semantic queries return expected documents.
-- **Checkpoint 5 (End of Phase 5):** Random spot-check of generated citations confirms exact chunk IDs and verbatim excerpts exist in Gold; out-of-corpus test queries trigger explicit abstention with zero fabricated case names.
-- **Checkpoint 6 (End of Phase 6):** Fresh-run reproduction test passes on Windows; no secrets, PDFs, or large generated datasets appear in `git status`; final limitations and known gaps documented honestly.
+- **Checkpoint 0 (Phase 0 / 0.2 — current):** All 10 foundation/alignment docs internally consistent, no secrets, `.gitignore` verified via `git check-ignore`, reference PDF untracked/ignored, baseline commit `9ce8b36` intact.
+- **Checkpoint 1 (End of Day 1):** Delhi High Court (or fallback) legality/terms reviewed with zero CAPTCHA/auth bypass; RAM, Python version & free disk space verified; `ADR-0001`–`ADR-0008` accepted; integration contracts frozen.
+- **Checkpoint 2 (End of Day 2):** For any LLM-proposed source adapter/configuration (`FR-18`), representative sample validation and **recorded human approval** exist *before* deterministic runtime execution begins. Small raw batch lands in Bronze with valid manifest (`artifact_id` + `ingestion_event_id`); 100% SHA-256 match; second run does not create uncontrolled duplicates; zero bypass behavior.
+- **Checkpoint 3 (End of Day 3):** Page-level text extracted to Parquet; failed/OCR records remain visible with processing status; duplicate detection verified; quality report reconciles `total = passed + warned + quarantined`.
+- **Checkpoint 4 (End of Day 4):** Every Gold `passage_id` resolves to parent Silver `document_id`/`page_id` and Bronze checksum; Elasticsearch index builds cleanly from scratch; reviewed query set & stable `passage_id` verified.
+- **Checkpoint 5 (End of Day 5):** Structural validator confirms 100% emitted `[passage_id]` citations exist in retrieved set; human review checks semantic claim support; unanswerable queries trigger abstention with zero fabricated citations.
+- **Checkpoint 6 (End of Day 6):** FastAPI + PostgreSQL + Next.js core journey works end to end (incl. minimal **Home dashboard** recent activity and **Admin** ingestion/run logs view); `User A` cannot access `User B`'s private notes/folders/history; non-AI search/viewing works with LLM disabled.
+- **Checkpoint 7 (End of Day 7):** CaseLens charts display sample size, date range, source coverage, and limitations (zero win-probability predictions); **Help & trust** limitations/feedback notice visible; fresh-run reproduction check passes; `git status` clean of secrets/PDFs/datasets; demo & handover docs complete.
 
 ## 3. Key Risks & Mitigations
 
@@ -44,9 +48,9 @@ Each phase ends with an explicit pass/fail checkpoint before moving on:
 | --- | --- | --- | --- |
 | **Court portal CAPTCHA, bot-blocking, or prohibitive terms** | High | High | Run Phase 1 legal/access check first; do not bypass; keep compliant open dataset import as an approved fallback path. |
 | **Scanned image-only PDFs with poor/no text layer** | Medium–High | High | Measure extractable text ratio early in Phase 1/2 sample; prioritize machine-readable judgments for capstone MVP and defer heavy OCR. |
-| **Disk exhaustion on `C:` (~28.8 GB free baseline)** | Medium | High | Cap raw corpus size aggressively; avoid large local LLM weights or Docker images; keep `.venv` lean; monitor folder sizes at each checkpoint. |
-| **Hallucinated citations or unsupported legal claims** | High (if unguarded) | Critical | Enforce evidence threshold gate, strict citation prompt, deterministic post-generation chunk-ID verification, and verbatim excerpt display directly from Gold. |
-| **Scope creep inside 7-day window** | High | High | Build CLI vertical slice first; treat web UI polish, OCR, citation graphs, and multi-court expansion as strictly conditional/deferred. |
+| **Disk / RAM exhaustion (`~28.8 GB` free `C:`, `16 GB` RAM)** | High | High | **Docker Compose remains the target packaging baseline**, but actual installation and concurrent container use depend on measured disk/RAM headroom in Phase 1 (apply container resource limits, avoid unneeded containers, monitor Docker/WSL2 VHDX growth and corpus size at each checkpoint). |
+| **Hallucinated citations or unsupported legal claims** | High (if unguarded) | Critical | Enforce evidence threshold gate, strict untrusted-input prompt, deterministic post-generation `[passage_id]` structural validation, manual human claim-support review, and authoritative verbatim excerpts from Gold/Silver. |
+| **Scope creep inside 7-day demonstrator target** | High | High | Freeze MVP core (`FastAPI + Next.js` authenticated end-to-end journey); apply explicit cut-lines (`Compare authorities`, `Follow-up chat`, `FR-14`/`FR-15`, minimal Dashboard/Admin/Help chrome) and escalate to a **staged 2–3 week build** if mentor agrees. |
 | **External API cost, quota, or privacy concerns** | Medium | Medium | Evaluate API vs. local options in Phase 1 ADR; test on tiny samples first; verify provider retention terms and avoid sensitive PII where possible. |
 | **Windows path/encoding quirks** | Medium | Low–Medium | Use `pathlib`, explicit `encoding="utf-8"`, and test all commands directly in Windows PowerShell. |
 | **Accidental commit of secrets or legal datasets** | Low–Medium | Critical | Strict `.gitignore` from Day 0; verify with `git status` and `git check-ignore` before staging any commit. |
@@ -55,10 +59,8 @@ Each phase ends with an explicit pass/fail checkpoint before moving on:
 
 - **Workstation:** Single Windows machine, workspace `C:\dev\nyayadesk`.
 - **Storage baseline:** ~28.8 GB free on `C:` reported during Phase 0 setup (re-check exact free space in Phase 1 before installing packages or downloading models/data).
-- **Suggested capstone storage allocation (provisional ceiling: `≤ 2.5–4.5 GB`, aligned with `NFR-04`):**
-  - Python virtual environment + libraries: `≤ 1.0–1.5 GB` (avoid heavy unused ML stacks unless approved).
-  - Package download cache (`pip` / wheel cache, clearable after install): `≤ 0.5 GB`.
-  - Bronze + Silver + Gold sample corpus (incl. local `/data/audit/` snapshots): `≤ 0.5–1.5 GB`.
-  - Index & optional small embedding cache: `≤ 0.5–1.0 GB`.
-  - Keep the majority of free disk untouched for Windows OS stability and updates.
-- **Time budget:** Seven days total — favor simple, testable, replaceable modules over premature abstractions.
+- **Storage & memory allocation (separate budgets — numeric limits pending Phase 1 measurement):**
+  - **Workspace & corpus footprint (tracked separately):** Python `.venv`, pip/wheel download cache, Bronze/Silver/Gold Parquet corpus (incl. `/data/audit/`), Next.js `node_modules`, and small local embedding model cache — **exact ceiling TBD after Phase 1 measurement**.
+  - **Docker / WSL2 & service footprint (tracked separately):** Docker images, Elasticsearch/PostgreSQL volumes, and WSL2 virtual disk growth — **actual installation and concurrent runtime use TBD pending Phase 1 disk and 16 GB RAM checks**.
+  - **RAM guardrail (Blueprint p. 10):** Avoid running multiple memory-heavy services concurrently on a 16 GB RAM machine; measure Docker Compose container limits before Day 4/6.
+- **Time budget:** Seven-day demonstrator target (pending mentor agreement); a **staged 2–3 week build** may be more realistic for a single developer delivering the full target stack.
