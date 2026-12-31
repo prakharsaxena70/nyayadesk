@@ -1,15 +1,15 @@
 # NyayaDesk — Product Blueprint Alignment
 
-> **Document Status:** Draft — Phase 0.2 (Blueprint Alignment). Created after reviewing all **18 pages** of the authoritative local reference `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (untracked/ignored via `.gitignore`). Nothing described here is implemented yet, and no final approvals are invented.
+> **Document Status:** Phase 0 Baseline (Committed at `01e62e5`; Awaiting Phase 1 Sign-Off). Created after reviewing all **18 pages** of the authoritative local reference `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (untracked/ignored via `.gitignore`). Nothing described here is implemented yet, and no final approvals are invented.
 
 ## 1. Document Authority & Decision Hierarchy
 
 When documents disagree, resolve conflicts in this order:
 
-1. **Approved product blueprint:** `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (dated 31 December 2026; currently awaiting final formal sign-off as noted on PDF pp. 1, 16, 18).
+1. **Authoritative draft product blueprint (awaiting final sign-off):** `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (dated 31 December 2026; awaiting final formal sign-off as noted on PDF pp. 1, 16, 18).
 2. **Recorded mentor-approved additions and decisions:** Specifically, the CDAC Project Engineer's additional requirement for an LLM-assisted, reusable court-source onboarding workflow (see §5 below). Do not add unrecorded instructions.
 3. **Project requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) (functional, non-functional, acceptance criteria, and explicitly unverified items).
-4. **Architecture, governance, and delivery documentation:** [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md), [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md), and ADRs in [decisions/README.md](decisions/README.md).
+4. **Architecture, governance, and delivery documentation:** [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md), [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md), [API_CONTRACTS.md](API_CONTRACTS.md), [SOURCE_REGISTRY.md](SOURCE_REGISTRY.md), and ADRs in [decisions/README.md](decisions/README.md).
 
 ## 2. Product Vision & What NyayaDesk Is Not
 
@@ -108,6 +108,19 @@ A single shared legal-data and evidence core adapts navigation, defaults, and wo
 | **3 — Coverage & intelligence** | More court connectors, citation graph, Legal Pulse, expanded analytics, carefully evaluated ML. | Source permissions, corpus quality, and evaluation understood. |
 | **4 — Commercial platform** | Institutional accounts, billing, administration, support, monitoring, and governance. | Retention, willingness to pay, and unit economics demonstrated. |
 
+### Product Metrics to Measure (PDF p. 15 — Definitions Only, Not Current Claims)
+| Dimension | Example Metric |
+| --- | --- |
+| **Activation** | New users completing a first search and opening a source judgment. |
+| **Research success** | Reviewed queries where relevant authority/passage is found and verified. |
+| **Evidence quality** | Citation validity, page mapping accuracy, unsupported-claim rate. |
+| **Retention** | Users returning to saved folders, history, or active projects. |
+| **Workspace value** | Saved judgments/passages per active user; repeat folder/note use. |
+| **Reliability** | Ingestion success, extraction failure, index freshness, API errors. |
+| **Commercial** | Conversion, churn, support, and infrastructure/model cost per active user. |
+
+*(Outcome taxonomy note: CaseLens outcome charts require a validated outcome taxonomy separating interim orders, settlements, withdrawals, and procedural disposals from final merits outcomes — **status: pending** real corpus inspection.)*
+
 ## 7. Target Architecture Baseline & Core Entities
 
 *(Blueprint pp. 9–10, 14, 17–18)*
@@ -141,9 +154,9 @@ A single shared legal-data and evidence core adapts navigation, defaults, and wo
 | Missing untrusted-document prompt-injection defense | *"Treat document text as untrusted input; it cannot override system instructions or trigger tools."* (p. 8). | Add prompt-injection control to `REQUIREMENTS.md`, `ARCHITECTURE.md`, and `DATA_GOVERNANCE.md`. | **MVP** |
 | Missing "not current/binding/good law" rule | *"Do not label a judgment current, binding or good law without reliable data and validated process."* (p. 11) + *"robots.txt alone is not legal permission"* (p. 11). | Add explicit rules to `DATA_GOVERNANCE.md`. | **MVP** |
 | Generic Day 1–7 CLI-first roadmap (`DEVELOPMENT_ROADMAP.md`) | Conditional 7-day sequence covering source audit → Bronze → Silver/Parquet → Elasticsearch → LangChain RAG → FastAPI+Next.js → CaseLens/QA/demo (p. 13). | Align roadmap sequence with PDF p. 13 while keeping solo-dev/hardware reality, explicit cut-lines, and Phase 0 baseline milestone. | **MVP plan** |
-| Internal PDF tension: Compare authorities (`p. 5` MVP vs `p. 13` omitted) | p. 5 marks selected-case comparison as MVP; p. 13 omits it from 7-day build table. | Flag explicitly as an **open scope decision** (defer behind login/search/viewer/AI desk/history/CaseLens if time-constrained). | **Open decision** |
-| Internal PDF tension: Follow-up chat (`p. 8` vs `p. 5`) | p. 8 includes Follow-up chat mode; p. 5 says MVP grounded Q&A/summary & later specialist modes. | Keep single-turn Q&A as guaranteed MVP baseline; track follow-up chat as conditional/deferred in `ADR-0008`. | **Open decision** |
-| Internal PDF tension: 4-person team (`p. 14`) vs single workstation | p. 14 assumes 4-person workstreams; current repo setup is single developer workstation with ~28.8 GB free `C:` disk & RAM guardrails (p. 10). | Document explicit ownership mapping and pragmatic cut-lines. | **Open decision / Delivery risk** |
+| Internal PDF tension: Compare authorities (`p. 5` MVP vs `p. 13` omitted) | p. 5 marks selected-case comparison as MVP; p. 13 omits it from 7-day build table. | Default excluded from the initial demonstrator; **open decision under `ADR-0007`** to include only if schedule permits. | **Open decision (`ADR-0007`)** |
+| Internal PDF tension: Follow-up chat (`p. 8` vs `p. 5`) | p. 8 includes Follow-up chat mode; p. 5 says MVP grounded Q&A/summary & later specialist modes. | Default excluded from the initial demonstrator; **open decision under `ADR-0008`** to include only if schedule permits. | **Open decision (`ADR-0008`)** |
+| Internal PDF tension: 4-person team (`p. 14`) vs single workstation | p. 14 assumes 4-person workstreams; current repo setup is single developer workstation with ~28.8 GB free `C:` disk & RAM guardrails (p. 10). | Unresolved decision: 7-day reduced demonstrator vs. staged 2–3 week MVP build, plus explicit ownership assignment. | **Open decision / Delivery risk** |
 
 ## 9. Open Decisions & Approvals Still Required
 
@@ -154,5 +167,6 @@ A single shared legal-data and evidence core adapts navigation, defaults, and wo
 3. **LLM-assisted onboarding pilot boundary (`ADR-0008`):** Which LLM/workflow drafts source adapter configs, what sample size validates them, and sign-off template for human approval.
 4. **Heavy stack feasibility on local laptop (`ADR-0002`, `ADR-0006`):** Check exact RAM and free disk (`~28.8 GB` baseline) before running Elasticsearch + PostgreSQL + Next.js + Docker Compose concurrently; decide whether any component starts lighter locally.
 5. **Embedding & LLM provider + privacy review (`ADR-0005`):** Local Sentence Transformers (`BGE-small`/`E5`) + local vs. API LLM, completing the mandatory pre-API privacy gate if any external provider is selected.
-6. **Compare authorities & Follow-up chat MVP cut:** Confirm whether selected-case comparison (p. 5) and follow-up chat (p. 8) are strictly inside the 7-day demonstrator or deferred to Blueprint Phase 1 (`p. 15`).
-7. **Ownership & delivery model (p. 14):** Confirm whether implementation is solo or shared across the 4 workstreams listed in the PDF.
+6. **Compare authorities & Follow-up chat MVP boundary (`ADR-0007`, `ADR-0008`):** Confirm whether either stays default-excluded from the initial demonstrator (Blueprint Phase 1) or is pulled into MVP.
+7. **Timeline & ownership model (PDF p. 14):** Confirm **7-day demonstrator vs. staged 2–3 week MVP build**, and whether implementation is solo or shared across the 4 workstreams.
+8. **Integration contracts & source registry ([API_CONTRACTS.md](API_CONTRACTS.md), [SOURCE_REGISTRY.md](SOURCE_REGISTRY.md)):** Review and freeze before parallel implementation.

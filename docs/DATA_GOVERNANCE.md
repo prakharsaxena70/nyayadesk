@@ -1,6 +1,6 @@
 # NyayaDesk — Data Governance & Compliance Policy
 
-> **Document Status:** Draft — Phase 0.2 (Aligned to authoritative blueprint pp. 11–12 and CDAC mentor addition). Applies immediately to all future source evaluation, collection, storage, processing, analytics, and RAG work.
+> **Document Status:** Phase 0 Baseline (Committed at `01e62e5`; Awaiting Phase 1 Sign-Off — aligned to authoritative draft blueprint pp. 11–12 and CDAC mentor addition). Applies immediately to all future source evaluation, collection, storage, processing, analytics, and RAG work.
 
 ## 1. Guiding Principle
 
@@ -38,7 +38,7 @@ Before approving any source in Phase 1:
 For any web-based source evaluated for automated retrieval:
 
 - Inspect the site's `robots.txt` and Terms of Use / Privacy Policy before writing a collector. **Note (Blueprint p. 11):** `robots.txt` alone is **not** legal permission to scrape or redistribute content.
-- **Audit evidence storage (do not commit Terms HTML):** Store raw fetched `robots.txt` or Terms snapshots locally inside the ignored directory `/data/audit/source_terms/` (never committed to Git, avoiding accidental redistribution of copyrighted webpage HTML). Commit only a concise **compliance summary record** in the source registry or `ADR-0001` noting: source URL, UTC retrieval timestamp, local snapshot `sha256`, relevant `Disallow`/`Crawl-delay`/terms summary, approval status, and reviewer sign-off.
+- **Audit evidence storage (do not commit Terms HTML):** Store raw fetched `robots.txt` or Terms snapshots locally inside the ignored directory `/data/audit/source_terms/` (never committed to Git, avoiding accidental redistribution of copyrighted webpage HTML). Commit only a concise **compliance summary record** in [SOURCE_REGISTRY.md](SOURCE_REGISTRY.md) or `ADR-0001` noting: source URL, UTC retrieval timestamp, local snapshot `sha256`, relevant `Disallow`/`Crawl-delay`/terms summary, approval status, and reviewer sign-off.
 - Honor all `Disallow`, `Crawl-delay`, and user-agent directives.
 - Identify automated requests honestly using a descriptive `User-Agent` (configured via `COLLECTOR_USER_AGENT` in local `.env`).
 - If a site prohibits automated scraping or requires explicit permission, **do not scrape it**. Seek an authorized bulk download, official channel, or compliant open dataset instead.
@@ -63,7 +63,7 @@ The following actions are **strictly prohibited** across all NyayaDesk code, scr
 
 If a target resource introduces a CAPTCHA, login requirement, or access block, the collector must **log the block and stop**.
 
-This rule applies equally to the **LLM-assisted source onboarding workflow** (mentor addition): the LLM may only propose configs/adapters for permitted sources and must **never** generate, suggest, or execute autonomous CAPTCHA, authentication, rate-limit, or access-control bypasses. Human review and approval are mandatory before activating any adapter.
+This rule applies equally to the **LLM-assisted source onboarding workflow** (mentor addition, `ADR-0008`): the LLM may only propose configs/adapters for permitted sources and must **never** generate, suggest, or execute autonomous CAPTCHA, authentication, rate-limit, or access-control bypasses. Human review must specifically check for **indirect prompt injection** from untrusted source HTML trying to weaken `robots.txt`, rate limits, domain allowlists, or stop-on-block rules.
 
 ## 7. Data Quality, Deduplication & Auditability
 
@@ -72,9 +72,9 @@ This rule applies equally to the **LLM-assisted source onboarding workflow** (me
 - **Transparent deduplication:** Deduplicate exact file hashes (`sha256`) and logical/normalized judgment duplicates in Silver/Gold while retaining lineage links to all duplicate Bronze artifacts.
 - **Quarantine, don't conceal:** Unparseable, encrypted, truncated, or image-only PDFs are logged to quarantine with explicit reasons rather than silently dropped.
 - **No fabricated records:** Never invent mock court judgments, placeholder citations, or synthetic benchmark results and present them as real legal data.
-- **Deterministic chunk lineage:** Re-running processing with the same code and config must reproduce stable identifiers and reconcilable record counts across Bronze, Silver, and Gold.
-- **No unvalidated legal-status or outcome claims (Blueprint pp. 11–12):** Do not label a judgment "current", "binding", or "good law" without reliable data and a validated process. Do not mix interim orders, settlements, withdrawals, and procedural disposals with final merits outcomes without a validated outcome taxonomy.
-- **Untrusted document input (Blueprint p. 8):** Extracted judgment text is untrusted input and must never override LLM system instructions or trigger tools.
+- **Deterministic passage lineage:** Re-running processing with the same code and config must reproduce stable identifiers (`document_id`, `page_id`, `passage_id`) and reconcilable record counts across Bronze, Silver, and Gold.
+- **No unvalidated legal-status or outcome claims (Blueprint pp. 11–12):** Do not label a judgment "current", "binding", or "good law" without reliable data and a validated process. Do not mix interim orders, settlements, withdrawals, and procedural disposals with final merits outcomes without a validated outcome taxonomy (**outcome taxonomy status: pending**).
+- **Untrusted document & HTML input (Blueprint p. 8):** Extracted judgment text (RAG) **and** fetched court HTML/pages (LLM-assisted onboarding) are untrusted input and must never override LLM system instructions or trigger unauthorized tools.
 
 ## 8. Protection of Secrets & Personal Information
 
@@ -88,7 +88,8 @@ Even public court judgments may contain sensitive personal details (e.g., names 
 
 - **Data minimization:** Ingest only the subset of judgments needed for the research scope. Where feasible, prefer anonymization-compliant or non-sensitive benchmark subsets (e.g., constitutional/public-law/commercial matters) during initial development and demos.
 - **Respect anonymization orders:** Do not attempt to re-identify redacted parties or publish personal data outside lawful court records.
-- **Mandatory external API privacy review (hard gate):** **Before** sending any judgment text or chunk to a third-party embedding or LLM API, complete and record a privacy review in `ADR-0005` covering: (a) provider data-retention, logging, and model-training terms; (b) likelihood of sensitive personal data in the selected corpus; and (c) required mitigation (corpus filtering, lightweight PII redaction, or switching to local-only processing). External API calls must not be enabled on real judgment text until this gate is signed off.
+- **Mandatory external API privacy review (hard gate):** **Before** sending any judgment text or passage to a third-party embedding or LLM API, complete and record a privacy review in `ADR-0005` covering: (a) provider data-retention, logging, and model-training terms; (b) likelihood of sensitive personal data in the selected corpus; and (c) required mitigation (corpus filtering, lightweight PII redaction, or switching to local-only processing). External API calls must not be enabled on real judgment text until this gate is signed off.
+- **App & search isolation (security baseline):** Private user data (folders, notes, saved items, search history, AI messages) stays strictly in **PostgreSQL** scoped by `user_id` and must **never** be indexed into shared Elasticsearch judgment/passage indexes. Hash passwords with **Argon2id** or **bcrypt**; restrict `CORS_ALLOWED_ORIGINS`; enforce CSRF protection if using cookies; serve original PDFs strictly via server-side `document_id` lookup (never client file paths).
 - **Local storage hygiene:** Keep raw corpora, intermediate text, and vector stores exclusively inside ignored local paths under `C:\dev\nyayadesk`. Do not sync raw corpora to public buckets or unrelated repositories.
 - **Exceptional deletion / takedown handling:** If a source license changes, a court issues a redaction/takedown notice, or restricted/unlawful data is ingested accidentally, execute a **compliance purge override**: remove the affected artifacts from Bronze, derived Silver/Gold tables, and rebuilt indexes; record a concise non-sensitive purge log (`batch_id`/`artifact_id`, reason, UTC timestamp, scope removed) without retaining the purged personal data.
 

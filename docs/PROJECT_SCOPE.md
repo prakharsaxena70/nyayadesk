@@ -1,6 +1,6 @@
 # NyayaDesk — Project Scope
 
-> **Document Status:** Draft — Phase 0.2 (Aligned to authoritative blueprint `NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf`, pp. 1–7, 12–13, 15). Subject to Phase 1 access validation and formal approval.
+> **Document Status:** Phase 0 Baseline (Committed at `01e62e5`; Awaiting Phase 1 Sign-Off — aligned to authoritative draft blueprint `NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf`, pp. 1–7, 12–13, 15). Subject to Phase 1 access validation and formal approval.
 
 ## 1. Purpose
 
@@ -18,12 +18,12 @@ See [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) for the ful
 - **Bronze → Silver → Gold Data Lake (Parquet):**
   - **Bronze:** Immutable raw PDFs/payloads, source URL, UTC timestamp, `artifact_id` (`sha256`), `ingestion_event_id`, fetch outcome.
   - **Silver:** Page-level PDF text extraction (OCR fallback flagged where required), normalized text/metadata, deduplication, extraction quality report.
-  - **Gold:** Search-ready documents, citation-linked passages/chunks with stable IDs, embeddings, and descriptive analytics datasets in Parquet.
+  - **Gold:** Search-ready documents, citation-linked passages with stable IDs (`document_id`, `page_id`, `passage_id`), embeddings, and descriptive analytics datasets in Parquet.
 - **Elasticsearch lexical + vector/hybrid retrieval:**
   - Keyword/exact, metadata-filtered, semantic, and hybrid retrieval with snippets, matched passages, filters, pagination, and deduplication.
 - **LangChain evidence-grounded RAG (AI Research Desk — MVP slice):**
-  - Grounded Q&A / summary with inline judgment/page/passage citations and explicit abstention when evidence is insufficient.
-  - Structural citation-ID validation + manual human review of semantic claim support (follow-up chat is tracked as an open decision vs. post-MVP in [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) §8).
+  - Grounded Q&A / summary with inline document/page/passage citations and explicit abstention when evidence is insufficient.
+  - Structural citation-ID validation + manual human review of semantic claim support (*Follow-up chat:* default excluded from initial demonstrator; open decision under `ADR-0008`).
 - **FastAPI + PostgreSQL + Next.js core workspace:**
   - **Identity & access:** Basic login, signup/logout, profile, role selection, strict per-user authorisation (`User A` cannot access `User B`'s private data).
   - **Home dashboard:** Recent searches, viewed judgments, saved items, folders, corpus status.
@@ -32,7 +32,7 @@ See [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) for the ful
   - **Admin & Trust (MVP slices):** Run logs, visible limitations/feedback, and corpus coverage notice.
 - **CaseLens descriptive analytics (MVP slice):**
   - Corpus coverage by court, year, document type, and extraction status; volume/distribution charts displaying sample size, date range, source coverage, and limitations.
-  - *(Note: Blueprint p. 5 also marks selected-case **Compare authorities** as MVP, while p. 13 omits it from the 7-day build table; tracked as an explicit scope decision.)*
+  - *(Note: Blueprint p. 5 marks selected-case **Compare authorities** as MVP, while p. 13 omits it from the 7-day build table; default excluded from the initial demonstrator and tracked as an open decision under `ADR-0007`.)*
 - **Validation & documentation baseline:**
   - Manually reviewed test set covering retrieval, grounding, unanswerable questions, and user isolation.
 
@@ -52,15 +52,17 @@ Explicitly **excluded from the seven-day MVP** (Blueprint pp. 5–6, 12–13, 15
   - *Academic Research Workspace* (topic explorer, judicial evolution, citation network, gap hypotheses, bibliography).
   - *Legal Pulse* (curated legal/court news — requires copyright/source controls).
   - *Case Portfolio & alerts*, *Reports & sharing* (expiring/revocable links), *Notifications*, *Plans & billing* (Razorpay test mode first).
-- **Multi-turn conversational RAG / complex follow-up coreference:** Deferred unless explicitly confirmed inside MVP scope (see [PRODUCT_BLUEPRINT_ALIGNMENT.md](PRODUCT_BLUEPRINT_ALIGNMENT.md) §8).
+- **Follow-up chat / multi-turn conversational RAG:** Default excluded from the initial demonstrator; **open decision under `ADR-0008`** to include only if schedule permits (Blueprint p. 8 vs. p. 5).
 - **Fine-tuning custom LLMs** (Blueprint p. 18: RAG exposes traceable evidence; fine-tuning does not replace retrieval).
 
 ## 4. User Personas
 
+**Product priority (Blueprint p. 3, unvalidated hypothesis):** *Primary:* law students and junior advocates. *Secondary:* legal researchers and faculty. *Later:* general legal learners and institutional teams.
+
 | Persona | Primary Goal | Key Need from NyayaDesk | Out-of-Scope Expectation |
 | --- | --- | --- | --- |
 | **Law Student** | Understand doctrines, prepare case briefs, locate quotable passages. | Clear excerpts linked to exact judgments and pages; readable explanations. | Guaranteed exam answers or legal representation. |
-| **Advocate** | Rapidly shortlist relevant precedents and verify exact phrasing. | Reliable citation traceability, metadata filtering, zero hallucinated citations. | Comprehensive real-time digest of every Indian court. |
+| **Advocate** | Rapidly shortlist relevant precedents and verify exact phrasing. | Traceable, validated citations (no fabricated citation IDs) and metadata filtering. | Comprehensive real-time digest of every Indian court. |
 | **Legal Researcher** | Inspect reproducible subsets and trace how data was cleaned. | Provenance manifests, deduplication transparency, consistent IDs. | Enterprise-scale bulk archive hosting. |
 | **Academic** | Analyze judicial reasoning across structured corpora. | Auditable Bronze/Silver/Gold outputs and transparent extraction error rates. | Automated peer-review-grade statistical inference out of the box. |
 | **General Legal Learner** | Read accessible explanations of court holdings. | Plain-language synthesis clearly separated from verbatim court text. | Personalized legal advice for a specific dispute. |
@@ -79,7 +81,7 @@ Explicitly **excluded from the seven-day MVP** (Blueprint pp. 5–6, 12–13, 15
 
 | Constraint | Description | Impact on Scope |
 | --- | --- | --- |
-| **Schedule (7 days, conditional)** | End-to-end MVP conditional on source access and local setup (Blueprint p. 13). | Enforces single court source, descriptive analytics, and explicit cut-lines. |
+| **Schedule (7-day demonstrator vs. 2–3 week staged MVP — unresolved)** | Blueprint p. 13 targets 7 days (conditional on access and setup); a staged 2–3 week build may be more realistic for one developer. **Decision pending mentor/owner agreement.** | Keep confirmed scope distinct from proposed scope; apply explicit cut-lines until timeline is locked. |
 | **Disk capacity (~28.8 GB free baseline)** | Limited free storage on `C:` reported during Phase 0 environment setup. | Caps raw corpus size and requires checking container/index/model footprint before installing heavy services. |
 | **RAM & CPU guardrails (16 GB baseline)** | Blueprint p. 10 warns against running multiple memory-heavy services concurrently on 16 GB RAM without guaranteed GPU. | Use small local embedding models, batch jobs, and start lean (no Spark/MinIO/Airflow/Databricks). |
 | **Team vs. solo capacity** | Blueprint p. 14 describes a 4-person workstream model; local repo setup may execute primarily with one developer. | Require explicit ownership & cut-lines in [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). |

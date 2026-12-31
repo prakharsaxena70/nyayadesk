@@ -2,27 +2,27 @@
 
 This directory stores **Architecture Decision Records** for NyayaDesk. Each ADR captures a single significant architectural, data-engineering, tooling, or governance decision along with its context, alternatives considered, trade-offs, and consequences.
 
-> **Current Status:** Phase 0.2 (Blueprint Alignment). No ADRs have been accepted yet; all technology choices in [../ARCHITECTURE.md](../ARCHITECTURE.md) remain provisional pending Phase 1 validation.
+> **Current Status:** Phase 0 Baseline (Committed; Awaiting Phase 1 Sign-Off). Individual ADR files exist as **Proposed (TBD)** drafts; no ADR has been accepted yet, and all technology choices in [../ARCHITECTURE.md](../ARCHITECTURE.md) remain provisional pending Phase 1 validation.
 
 ## Document Authority & Decision Hierarchy
 
-1. Approved product blueprint: `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (awaiting final sign-off).
+1. Authoritative draft product blueprint: `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (awaiting final sign-off).
 2. Recorded mentor-approved additions and decisions (CDAC Project Engineer's LLM-assisted source onboarding addition).
 3. Project requirements ([../REQUIREMENTS.md](../REQUIREMENTS.md)).
-4. Architecture, governance, and delivery docs ([../ARCHITECTURE.md](../ARCHITECTURE.md), [../DATA_GOVERNANCE.md](../DATA_GOVERNANCE.md), [../DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md), and accepted ADRs below).
+4. Architecture, governance, and delivery docs ([../ARCHITECTURE.md](../ARCHITECTURE.md), [../DATA_GOVERNANCE.md](../DATA_GOVERNANCE.md), [../DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md), [../API_CONTRACTS.md](../API_CONTRACTS.md), [../SOURCE_REGISTRY.md](../SOURCE_REGISTRY.md), and accepted ADRs below).
 
 ## Planned ADR Backlog (Phase 1)
 
-| Planned ID | Topic | Status | Decision Needed |
-| --- | --- | --- | --- |
-| `ADR-0001` | Primary Judgment Source & Legal Access Basis | Proposed (TBD) | Validate **Delhi High Court** (proposed) or approved open dataset fallback after terms/`robots.txt` and Indian reproduction/data-protection checks. |
-| `ADR-0002` | Data Lake & Transactional App DB | Proposed (TBD) | Confirm local **Parquet** (Bronze/Silver/Gold) + **PostgreSQL** setup and verify disk/RAM headroom vs. temporary lighter local dev fallback. |
-| `ADR-0003` | Document Extraction Strategy & OCR Policy | Proposed (TBD) | Confirm `PyMuPDF`/`pdfplumber` selection and `Tesseract` OCR fallback rules based on real sample scan ratio. |
-| `ADR-0004` | Chunking Strategy & Stable Locator Scheme | Proposed (TBD) | Define mapping for `document_id`/`page_id`/`passage_id`, nullable `para_start`/`para_end`, and 0-based normalized-text `char_start`/`char_end`. |
-| `ADR-0005` | Embedding, LLM Provider & Privacy Gate | Proposed (TBD) | Benchmark local **Sentence Transformers** (`BGE-small`/`E5`) + local vs. external API LLM; complete **mandatory pre-API privacy review** if external. |
-| `ADR-0006` | Search Engine & Hybrid Retrieval Setup | Proposed (TBD) | Confirm **Elasticsearch** exact version, licence, RAM limit, and hybrid config vs. alternatives (OpenSearch, Qdrant/Weaviate, `pgvector`). |
-| `ADR-0007` | MVP UI & Screen Scope (`Next.js + TS`) | Proposed (TBD) | Lock Next.js + TypeScript MVP screens (auth, dashboard, search, PDF viewer, AI desk, workspace/history, CaseLens) and resolve **Compare authorities** (PDF p. 5 vs. p. 13). |
-| `ADR-0008` | LLM-Assisted Source Onboarding & Follow-Up Chat Scope | Proposed (TBD) | Define human-approval template/validation rubric for LLM-proposed source adapters (mentor addition), and confirm whether **Follow-up chat** (PDF p. 8 vs. p. 5) is MVP or deferred. |
+| ID | File | Topic | Status | Decision Needed |
+| --- | --- | --- | --- | --- |
+| `ADR-0001` | [0001-primary-judgment-source.md](0001-primary-judgment-source.md) | Primary Judgment Source & Legal Access Basis | Proposed (TBD) | Validate **Delhi High Court** (proposed) or approved open dataset fallback after terms/`robots.txt` and Indian reproduction/data-protection checks. |
+| `ADR-0002` | [0002-data-lake-and-app-db.md](0002-data-lake-and-app-db.md) | Data Lake & Transactional App DB | Proposed (TBD) | Confirm local **Parquet** (Bronze/Silver/Gold) + **PostgreSQL** setup and Phase 1 disk/RAM Go/No-Go criteria vs. fallback options. |
+| `ADR-0003` | [0003-document-extraction-and-ocr.md](0003-document-extraction-and-ocr.md) | Document Extraction Strategy & OCR Policy | Proposed (TBD) | Confirm `PyMuPDF`/`pdfplumber` selection and `Tesseract` OCR fallback rules based on real sample scan ratio. |
+| `ADR-0004` | [0004-chunking-and-locator-scheme.md](0004-chunking-and-locator-scheme.md) | Passage Structuring & Stable Locator Scheme | Proposed (TBD) | Choose single-page vs. multi-page passages (`page_id` vs. `page_ids[]`/`start_page_id`), nullable `para_start`/`para_end`, and `char_start`/`char_end` coordinate space. |
+| `ADR-0005` | [0005-embeddings-llm-and-privacy-gate.md](0005-embeddings-llm-and-privacy-gate.md) | Embedding, LLM Provider & Privacy Gate | Proposed (TBD) | Benchmark local **Sentence Transformers** (`BGE-small`/`E5` candidates) + local vs. external API LLM; complete **mandatory pre-API privacy review** if external. |
+| `ADR-0006` | [0006-search-engine-and-hybrid-retrieval.md](0006-search-engine-and-hybrid-retrieval.md) | Search Engine & Hybrid Retrieval Setup | Proposed (TBD) | Confirm **Elasticsearch** exact version, licence, RAM/heap Go/No-Go criteria, and hybrid config vs. alternatives (OpenSearch, Qdrant/Weaviate, `pgvector`). |
+| `ADR-0007` | [0007-mvp-ui-auth-and-screen-scope.md](0007-mvp-ui-auth-and-screen-scope.md) | MVP UI, Auth & Screen Scope (`Next.js + TS`) | Proposed (TBD) | Lock Next.js + TypeScript MVP screens, auth (JWT vs. cookie), password-reset scope, and **Compare authorities** (PDF p. 5 vs. p. 13). |
+| `ADR-0008` | [0008-llm-assisted-onboarding-and-followup-chat.md](0008-llm-assisted-onboarding-and-followup-chat.md) | LLM-Assisted Source Onboarding & Follow-Up Chat Scope | Proposed (TBD) | Approve onboarding YAML schema, indirect prompt-injection review checklist, drift monitoring, and **Follow-up chat** (PDF p. 8 vs. p. 5). |
 
 ## Naming Convention
 

@@ -1,6 +1,6 @@
 # NyayaDesk — Proposed System Architecture
 
-> **Document Status:** **PROPOSED (Not Implemented) — Phase 0.2 Blueprint Alignment.** Target baseline follows `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (pp. 9–10, 14, 17–18) plus the CDAC mentor's LLM-assisted source onboarding requirement. **Do not install all infrastructure at once; start lean and validate RAM/disk before adding heavy services.**
+> **Document Status:** **PROPOSED (Not Implemented) — Phase 0 Baseline (Committed at `01e62e5`; Awaiting Phase 1 Sign-Off).** Target baseline follows `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (pp. 9–10, 14, 17–18) plus the CDAC mentor's LLM-assisted source onboarding requirement. **Do not install all infrastructure at once; complete Phase 1 RAM/disk measurements (`ADR-0002`, `ADR-0006`) before launching heavy services.**
 
 ## 1. Architectural Principles
 
@@ -80,23 +80,23 @@ All data layers live outside Git tracking (excluded by `.gitignore`) under a con
 
 - **Purpose:** Serve fast, deterministic, citation-linked passage units for Elasticsearch indexing, RAG, and CaseLens descriptive analytics.
 - **Contents (proposed):**
-  - Passage table containing: `passage_id` (deterministic hash of `document_id` + locator + `chunking_version`), `document_id`, `page_id`, `artifact_id`, `passage_index`, `page_start` (nullable), `page_end` (nullable), `para_start` (nullable), `para_end` (nullable), `section_label` (nullable), `char_start`, `char_end`, `text`, `text_sha256`, `normalization_version`, `chunking_version`.
-  - **Character offset coordinate space:** `char_start` and `char_end` are **0-based, end-exclusive Unicode character offsets** into the parent Silver document's **canonical normalized text** (identified by `document_id`, `normalization_version`, and `normalized_text_sha256`). Re-slicing that exact Silver string with `[char_start:char_end]` must reproduce the Gold passage text verbatim.
+  - Passage table containing: `passage_id` (deterministic hash of `document_id` + locator + `chunking_version`), `document_id`, page locator (`page_id` if single-page, or `page_ids[]`/`start_page_id` if multi-page — **Proposed / TBD in `ADR-0004`**), `artifact_id`, `passage_index`, `page_start` (nullable), `page_end` (nullable), `para_start` (nullable), `para_end` (nullable), `section_label` (nullable), `char_start`, `char_end`, `text`, `text_sha256`, `normalization_version`, `chunking_version`.
+  - **Character offset coordinate space (pending `ADR-0004`):** `char_start` and `char_end` are **0-based, end-exclusive Unicode character offsets** into either (a) the single Silver `page.text` (Option A: single-page passages) or (b) a persisted canonical document-level concatenated normalized text string (Option B: multi-page passages). Re-slicing the exact target string pinned by `normalization_version` and `normalized_text_sha256` with `[char_start:char_end]` must reproduce the Gold passage text verbatim.
   - Denormalized filter fields (e.g., `court`, `decision_year`, `case_title`, `citation`) to avoid expensive runtime joins.
   - CaseLens descriptive analytics datasets and corpus statistics snapshot (counts by court/year/status, total bytes, index build metadata, sample size, date range, limitations).
-- **Guarantees:** Every Gold `passage_id` traces unambiguously back to one canonical Silver `document_id` / `page_id` (pinned normalization version) and one content-addressed Bronze `artifact_id` (`sha256`).
+- **Guarantees:** Every Gold `passage_id` traces unambiguously back to one canonical Silver `document_id` / page record (pinned normalization version) and one content-addressed Bronze `artifact_id` (`sha256`).
 
 ## 5. Pipeline & Runtime Stages
 
 ### 5.1 Collection & Ingestion (incl. Mentor's LLM-Assisted Onboarding Workstream)
-- Source adapters implement a uniform contract driven by an approved source registry (`Delhi High Court` proposed as first candidate, unverified).
-- **LLM-assisted source onboarding (separate design-time workstream):**
+- Source adapters implement a uniform contract driven by [SOURCE_REGISTRY.md](SOURCE_REGISTRY.md) (`Delhi High Court` proposed as first candidate, unverified).
+- **LLM-assisted source onboarding (separate design-time workstream — schema & checklist in `ADR-0008`):**
   1. Analyse a permitted court source (terms, `robots.txt`, DOM/PDF structure).
-  2. LLM proposes source-specific extraction configuration or adapter code.
+  2. LLM proposes source-specific extraction configuration or adapter code (treated as **untrusted draft output**).
   3. Validate extraction against representative sample judgments/pages.
-  4. Require **human review and approval** before activation.
+  4. Require **human review and approval** before activation (including **indirect prompt-injection review** checking that untrusted source HTML did not weaken `robots.txt`, rate limits, domain allowlists, or CAPTCHA halts).
   5. Run **deterministic, auditable collection** after approval (no autonomous LLM crawl loop).
-  6. Monitor failures, schema/layout drift, source restrictions, and provenance.
+  6. Monitor failures, schema/layout drift, source restrictions, and provenance (pause & re-validate on drift).
   - *Hard constraint:* The LLM must never bypass CAPTCHA, auth, access controls, or website restrictions. Do not claim a universal scraper works on every court portal.
 - Enforces configurable rate limits, timeouts, per-run caps, and `robots.txt` compliance; immediately aborts on HTTP `403`, `429`, login redirects, or CAPTCHA challenges.
 - Supports offline/local import of legally redistributed open datasets as a primary or fallback ingestion path.
@@ -107,17 +107,18 @@ All data layers live outside Git tracking (excluded by `.gitignore`) under a con
 - Runs exact (`sha256`) and logical/normalized deduplication before promoting to active Gold records.
 - Produces a batch quality summary before indexing proceeds.
 
-### 5.3 Storage & Elasticsearch Hybrid Retrieval
+### 5.3 Storage, Isolation & Elasticsearch Hybrid Retrieval
 - **Strict responsibility split:**
-  - **Parquet Data Lake (`Bronze`/`Silver`/`Gold`):** Immutable raw PDFs, processed documents/pages/passages, embeddings backup, and analytics datasets.
-  - **PostgreSQL:** System of record for users, roles, sessions, folders, notes, saved items, search/AI history, and preferences (never replaces the lake or search engine).
-  - **Elasticsearch:** Derived retrieval engine housing **BM25/full-text lexical fields, metadata filters, vector fields, and hybrid retrieval** over Gold `document_id`/`passage_id` records (rebuilt from Gold Parquet; never treated as the source of truth).
+  - **Parquet Data Lake (`Bronze`/`Silver`/`Gold`):** Immutable raw PDFs, processed documents/pages/passages, embeddings backup, and analytics datasets. *(Future Docker service bind mounts stay inside `/data/` or use Docker named volumes.)*
+  - **PostgreSQL:** System of record for users, roles, sessions, folders, notes, saved items, search/AI history, and preferences (never replaces the lake or search engine). **Auth baseline:** Argon2id/bcrypt password hashing, CORS allowlist, CSRF if cookies used, and server-side `user_id` scoping.
+  - **Elasticsearch:** Derived retrieval engine housing **BM25/full-text lexical fields, metadata filters, vector fields, and hybrid retrieval** over Gold `document_id`/`passage_id` records (rebuilt from Gold Parquet; never treated as the source of truth; **private user notes/folders/history are never indexed here**).
+- **Safe PDF serving:** FastAPI streams original PDFs strictly via server-side `document_id` → `artifact_id` lookup inside `BRONZE_DIR` (never client-supplied filesystem paths).
 - Separates tabular/text storage from vector embeddings so embeddings can be regenerated cheaply when benchmarking candidate models (`BGE-small`/`E5`).
-- Combines **lexical/exact search** (case names, statutory sections, citations, quoted phrases) with **dense vector similarity** and **metadata filters** via Elasticsearch hybrid retrieval (tuning/RRF evaluated against a reviewed query set).
+- Combines **lexical/exact search** (case names, statutory sections, citations, quoted phrases) with **dense vector similarity** and **metadata filters** via Elasticsearch hybrid retrieval; degrades cleanly to **BM25 + metadata filtering** if embedding inference is unavailable (`NFR-11`).
 
 ### 5.4 Retrieval & Evidence-Grounded RAG Workflow (LangChain Baseline)
 
-> **Scope note:** Standalone single-turn Q&A is the guaranteed MVP baseline. Whether **Follow-up chat** (Blueprint p. 8 vs. p. 5) is included in the initial demonstrator or deferred to Blueprint Phase 1 is tracked as an **open decision under `ADR-0008`**.
+> **Scope note:** Standalone single-turn Q&A is the guaranteed MVP baseline. **Follow-up chat** (Blueprint p. 8 vs. p. 5) is default excluded from the initial demonstrator and tracked as an **open decision under `ADR-0008`**.
 
 1. **Query intake:** Accept a user question and optional metadata filters (e.g., court, year).
 2. **Candidate retrieval:** Query Elasticsearch for top-`k` Gold passages (`passage_id`) with scores and metadata.
@@ -149,7 +150,7 @@ All data layers live outside Git tracking (excluded by `.gitignore`) under a con
 
 ### Canonical Data Entities & Integration Contracts (Blueprint pp. 14, 17)
 - **Entities:** `User`, `Role/preferences`, `Document` (`document_id`), `Page/passage` (`page_id`, `passage_id`), `Embedding/index`, `Search history`, `AI session/message`, `Workspace/folder`, `Saved item/note`, `Ingestion run` (`run_id`).
-- **API contracts to freeze before parallel work:** `Document`, `Passage`, `Search API`, `RAG API`, `Workspace API` (agreed IDs and error states).
+- **API contracts to freeze before parallel work:** See [API_CONTRACTS.md](API_CONTRACTS.md) (`Document`, `Passage`, `Search API`, `RAG API`, `Workspace API`, plus `Admin`, `CaseLens`, `Trust`).
 
 ### Provisional Directions (Pending Phase 1 ADR Confirmation)
 - Target **Bronze / Silver / Gold Parquet** local data lake excluded from Git.
@@ -163,7 +164,7 @@ All data layers live outside Git tracking (excluded by `.gitignore`) under a con
 1. **Primary source (`ADR-0001`):** Can **Delhi High Court** be accessed lawfully without CAPTCHA/terms violations, or is a compliant open dataset fallback required?
 2. **Data Lake & App DB (`ADR-0002`):** Confirm plain Parquet + PostgreSQL setup and local disk/RAM fit (including whether a temporary lighter local fallback is needed during Day 1–3 spikes).
 3. **PDF extraction & OCR (`ADR-0003`):** `PyMuPDF` vs. `pdfplumber` and exact `Tesseract` OCR fallback criteria based on real sample scan ratio.
-4. **Chunking & locator scheme (`ADR-0004`):** Mapping between `document_id`/`page_id`/`passage_id`, nullable `para_start`/`para_end`, and 0-based normalized-text `char_start`/`char_end`.
+4. **Passage structuring & locator scheme (`ADR-0004`):** Single-page vs. multi-page passages (`page_id` vs. `page_ids[]`/`start_page_id`), nullable `para_start`/`para_end`, and `char_start`/`char_end` target string.
 5. **Embeddings, LLM & privacy gate (`ADR-0005`):** Local Sentence Transformers (`BGE-small`/`E5`) + local vs. external API LLM, completing the mandatory pre-API privacy review if external.
 6. **Search engine & index (`ADR-0006`):** Exact Elasticsearch version/licence/RAM config vs. OpenSearch/`pgvector`/Qdrant alternative.
 7. **Frontend & MVP screen boundary (`ADR-0007`):** Next.js + TypeScript MVP screens (login, profile, dashboard, search, PDF viewer, AI desk, workspace/history, CaseLens) and whether **Compare authorities** (p. 5 vs. p. 13) stays in MVP.

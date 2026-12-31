@@ -1,12 +1,12 @@
 # NyayaDesk
 
-> **Status:** Phase 0.2 — Documentation Aligned with Authoritative Product Blueprint (Pre-implementation). No application code, data pipeline, ingestion scripts, search index, API, UI, or RAG components have been built yet.
+> **Status:** Phase 0 Baseline (Committed at `01e62e5`; Awaiting Phase 1 Sign-Off — Pre-implementation). No application code, data pipeline, ingestion scripts, search index, API, UI, or RAG components have been built yet.
 
 > **Authoritative Blueprint:** `reference/NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` (18 pages; untracked/ignored in Git). See [docs/PRODUCT_BLUEPRINT_ALIGNMENT.md](docs/PRODUCT_BLUEPRINT_ALIGNMENT.md) for full hierarchy, MVP vs. future mapping, and page traceability.
 
 ## Document Authority & Decision Hierarchy
 
-1. **Approved product blueprint** (`NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf` — awaiting final formal sign-off).
+1. **Authoritative draft product blueprint (awaiting final sign-off):** `NyayaDesk_Final_Product_and_Implementation_Blueprint (2).pdf`.
 2. **Recorded mentor-approved additions and decisions** (CDAC Project Engineer's LLM-assisted reusable court-source onboarding workflow).
 3. **Project requirements** ([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
 4. **Architecture, governance, and delivery documentation** ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md), [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), and [docs/decisions/README.md](docs/decisions/README.md)).
@@ -43,6 +43,8 @@ Core objectives:
 5. **Resource-conscious engineering:** Fit within a constrained local Windows development environment (~28.8 GB free disk baseline reported at setup) and a seven-day capstone delivery window.
 
 ## Intended Users
+
+**Product priority (Blueprint p. 3, unvalidated hypothesis):** *Primary:* law students and junior advocates. *Secondary:* legal researchers and faculty. *Later:* general legal learners and institutional teams.
 
 - **Law students:** Exploring landmark cases, issue spotting, and preparing case briefs with verifiable passages.
 - **Advocates:** Quickly narrowing relevant judgments by metadata, legal issues, or quoted excerpts before performing full primary-source review.
@@ -81,11 +83,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/decisions/README.md](
 
 | Phase | Description | Status |
 | --- | --- | --- |
-| Phase 0 | Workspace isolation, Git/GitHub baseline, documentation foundation & baseline commit (`9ce8b36`) | **Completed (Docs aligned in Phase 0.2; awaiting review)** |
+| Phase 0 | Workspace isolation, Git/GitHub baseline, documentation foundation & blueprint alignment (`9ce8b36`, `01e62e5`) | **Completed (Awaiting Phase 1 sign-off)** |
 | Phase 1 | Source audit (Delhi High Court proposed), terms/access check, schema/env & ADR lock-in | Not started |
 | Phase 2 | Acquisition adapter, Bronze raw storage & provenance | Not started |
 | Phase 3 | Silver PDF extraction, page text, normalisation, deduplication & Parquet zones | Not started |
-| Phase 4 | Gold chunking, embeddings, Elasticsearch indexing & hybrid retrieval | Not started |
+| Phase 4 | Gold passage structuring, embeddings, Elasticsearch indexing & hybrid retrieval | Not started |
 | Phase 5 | LangChain RAG, citations, evidence validation & abstention | Not started |
 | Phase 6 | FastAPI + Next.js core workspace (login, search, viewer, AI desk, history/save) | Not started |
 | Phase 7 | CaseLens descriptive analytics, integration, QA, docs & demo | Not started |
@@ -97,8 +99,10 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/decisions/README.md](
 - [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) — Functional/non-functional requirements, acceptance criteria, unverified requirements.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Target architecture baseline, Bronze/Silver/Gold + Parquet, Elasticsearch + LangChain + FastAPI + PostgreSQL + Next.js, LLM-assisted onboarding, open questions.
 - [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md) — Provenance, licensing, robots.txt/terms, rate limits, no-bypass rules, prompt-injection & PII/secrets handling.
-- [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Blueprint-aligned seven-day sequence, cut-lines, post-capstone evolution, risks, resource constraints.
-- [docs/decisions/README.md](docs/decisions/README.md) — Architecture Decision Record (ADR) index and template.
+- [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — Blueprint-aligned seven-day demonstrator vs. staged 2–3 week option, cut-lines, post-capstone evolution, risks, resource constraints.
+- [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) — Draft integration contracts (`Document`, `Passage`, `Search`, `RAG`, `Workspace`, `Admin`, `CaseLens`, `Trust`).
+- [docs/SOURCE_REGISTRY.md](docs/SOURCE_REGISTRY.md) — Compliant court-source registry template (no source approved yet).
+- [docs/decisions/README.md](docs/decisions/README.md) — Architecture Decision Record (ADR) index and `ADR-0001`–`ADR-0008` drafts.
 
 ## How to Contribute
 
@@ -108,4 +112,4 @@ This repository is currently private and in its initial documentation phase. The
 2. **Never commit secrets or raw datasets:** Copy `.env.example` to `.env` locally (once configuration is defined). `.env`, downloaded PDFs, generated datasets, and model caches are excluded by `.gitignore`.
 3. **Record significant design changes:** Document architectural choices and trade-offs as ADRs under `docs/decisions/` before implementing them.
 4. **Keep changes verifiable and compliant:** Do not add scrapers that bypass access controls, CAPTCHAs, or terms of service. Include clear validation steps with every functional change.
-5. **Respect branch hygiene:** Work via focused commits or branches off `main` (Phase 0 baseline commit `9ce8b36` is already on `main`).
+5. **Respect branch hygiene:** Work via focused commits or branches off `main` (Phase 0 history on `main`: `9ce8b36`, `01e62e5`).
